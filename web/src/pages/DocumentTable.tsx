@@ -4,10 +4,12 @@ import {
   canReprocess,
   deleteDocument,
   downloadLink,
+  formatAdded,
   isPending,
   listDocuments,
   reprocessDocument,
   statusDetail,
+  statusLabel,
   type DocumentRow,
 } from '../lib/documents'
 
@@ -113,7 +115,9 @@ export default function DocumentTable({ sessionId, reloadKey }: Props) {
     return (
       <>
         {failure}
-        <p className="empty">No documents in this session yet.</p>
+        <p className="empty">
+          No documents in this session. Upload one to start asking questions.
+        </p>
       </>
     )
   }
@@ -121,13 +125,13 @@ export default function DocumentTable({ sessionId, reloadKey }: Props) {
   return (
     <>
       {failure}
-      <div className="card table">
+      <div className="table">
       <table>
       <thead>
         <tr>
           <th>Name</th>
           <th>Status</th>
-          <th>Uploaded</th>
+          <th>Added</th>
           <th>
             <span className="hidden">Actions</span>
           </th>
@@ -136,16 +140,16 @@ export default function DocumentTable({ sessionId, reloadKey }: Props) {
       <tbody>
         {loaded.rows.map((d) => (
           <tr key={d.id}>
-            <td>{d.file_name}</td>
-            <td>
-              <span className={`badge ${d.status}`}>{d.status}</span>
+            <td className="file-name">{d.file_name}</td>
+            <td className="state">
+              <span className={`status ${d.status}`}>{statusLabel(d.status)}</span>
               {statusDetail(d) && (
                 <small className={d.status === 'failed' ? 'detail error' : 'detail muted'}>
                   {statusDetail(d)}
                 </small>
               )}
             </td>
-            <td>{new Date(d.created_at).toLocaleString()}</td>
+            <td className="added">{formatAdded(d.created_at)}</td>
             <td>
               <div className="actions">
                 <button onClick={() => download(d)}>Download</button>
@@ -157,7 +161,12 @@ export default function DocumentTable({ sessionId, reloadKey }: Props) {
                     Process again
                   </button>
                 )}
-                <button className="danger" onClick={() => remove(d)} disabled={busy.includes(d.id)}>
+                <button
+                  className="danger"
+                  aria-label="Delete document"
+                  onClick={() => remove(d)}
+                  disabled={busy.includes(d.id)}
+                >
                   Delete
                 </button>
               </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
-import { ACCEPT, uploadDocuments, type UploadState } from '../lib/documents'
+import { ACCEPT, statusLabel, uploadDocuments, type UploadState } from '../lib/documents'
 
 type Props = { sessionId: string; onUploaded: () => void }
 type Line = { key: number; name: string; status: UploadState }
@@ -8,6 +8,7 @@ export default function Uploader({ sessionId, onUploaded }: Props) {
   const [lines, setLines] = useState<Line[]>([])
   const [dragging, setDragging] = useState(false)
   const nextKey = useRef(0)
+  const input = useRef<HTMLInputElement>(null)
 
   // Without this, a file dropped just outside the box makes the browser open it.
   useEffect(() => {
@@ -42,6 +43,12 @@ export default function Uploader({ sessionId, onUploaded }: Props) {
 
   return (
     <section>
+      <div className="page-head">
+        <h1>Documents</h1>
+        <button className="primary" disabled={!sessionId} onClick={() => input.current?.click()}>
+          Upload files
+        </button>
+      </div>
       <label
         className={dragging ? 'dropzone dragging' : 'dropzone'}
         onDragOver={(e) => {
@@ -51,9 +58,10 @@ export default function Uploader({ sessionId, onUploaded }: Props) {
         onDragLeave={() => setDragging(false)}
         onDrop={drop}
       >
-        <strong>Drop files here, or click to choose</strong>
-        <span className="muted">PDF, DOCX, TXT or MD, up to 20 MB each</span>
+        <strong>Drop files here, or choose files</strong>
+        <span className="muted">PDF, Word, TXT or Markdown, up to 20 MB each</span>
         <input
+          ref={input}
           className="hidden"
           type="file"
           multiple
@@ -68,8 +76,8 @@ export default function Uploader({ sessionId, onUploaded }: Props) {
       <ul className="uploads" aria-live="polite">
         {lines.map((l) => (
           <li key={l.key}>
-            <span>{l.name}</span>
-            <span className={`badge ${l.status.state}`}>{l.status.state}</span>
+            <span className="file-name">{l.name}</span>
+            <span className={`status ${l.status.state}`}>{statusLabel(l.status.state)}</span>
             {l.status.state === 'failed' && <small className="error">{l.status.reason}</small>}
           </li>
         ))}

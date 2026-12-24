@@ -1,6 +1,27 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import ThemeSwitch from './ThemeSwitch'
+
+/** A still picture of what the app does. Nothing in it can be clicked. */
+function Example() {
+  return (
+    <aside className="example" aria-labelledby="example-label">
+      <div>
+        <p id="example-label" className="muted">
+          Example
+        </p>
+        <p className="example-question">How many sick days do I get?</p>
+        <p>
+          You get 10 sick days per year <span className="marker">1</span>.
+        </p>
+        <p className="example-source">
+          <span className="marker">1</span> handbook.pdf, page 12
+        </p>
+      </div>
+    </aside>
+  )
+}
 
 export default function SignInPage() {
   const isSignUp = useLocation().pathname === '/sign-up'
@@ -34,9 +55,10 @@ export default function SignInPage() {
   }
 
   return (
-    <main className="auth">
-      <div className="card">
-        <h1>{isSignUp ? 'Create your account' : 'Welcome back'}</h1>
+    <div className="auth">
+      <main className="auth-form">
+        <strong>Documents</strong>
+        <h1>{isSignUp ? 'Create account' : 'Sign in'}</h1>
         <p className="muted">
           {isSignUp ? 'Sign up to start uploading documents.' : 'Sign in to see your documents.'}
         </p>
@@ -65,14 +87,18 @@ export default function SignInPage() {
           {error && <p role="alert" className="alert">{error}</p>}
           {notice && <p role="status" className="notice">{notice}</p>}
           <button className="primary" disabled={busy}>
-            {busy ? 'Please wait…' : isSignUp ? 'Sign up' : 'Sign in'}
+            {busy ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'}
           </button>
         </form>
         <p className="muted switch">
-          {isSignUp ? 'Have an account? ' : 'No account? '}
-          <Link to={isSignUp ? '/sign-in' : '/sign-up'}>{isSignUp ? 'Sign in' : 'Sign up'}</Link>
+          {isSignUp ? 'Have an account? ' : 'New here? '}
+          <Link to={isSignUp ? '/sign-in' : '/sign-up'}>
+            {isSignUp ? 'Sign in' : 'Create account'}
+          </Link>
         </p>
-      </div>
-    </main>
+        <ThemeSwitch />
+      </main>
+      <Example />
+    </div>
   )
 }

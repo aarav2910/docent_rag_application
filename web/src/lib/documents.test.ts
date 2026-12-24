@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   canReprocess,
   downloadLink,
+  formatAdded,
+  statusLabel,
   reprocessDocument,
   deleteDocument,
   isPending,
@@ -133,5 +135,26 @@ describe('download and process again', () => {
   it('offers to process again only a finished document', () => {
     const can = (status: string) => canReprocess({ status } as DocumentRow)
     expect(['uploaded', 'processing', 'ready', 'failed'].map(can)).toEqual([false, false, true, true])
+  })
+})
+
+describe('how a document is described', () => {
+  const now = new Date(2026, 11, 24, 18, 0)
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 10).toISOString()
+
+  it('shows the time today, then "Yesterday", then the date', () => {
+    expect(formatAdded(at(24, 16), now)).toMatch(/^Today, (4|16):10/)
+    expect(formatAdded(at(23, 23), now)).toBe('Yesterday')
+    expect(formatAdded(at(22, 9), now)).toMatch(/22/)
+    expect(formatAdded(at(22, 9), now)).toMatch(/2026/)
+  })
+
+  it('calls an uploaded document "Waiting"', () => {
+    expect(['uploaded', 'processing', 'ready', 'failed'].map(statusLabel)).toEqual([
+      'Waiting',
+      'Processing',
+      'Ready',
+      'Failed',
+    ])
   })
 })

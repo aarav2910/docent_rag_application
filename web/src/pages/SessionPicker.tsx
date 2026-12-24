@@ -8,9 +8,16 @@ import {
   type ChatSession,
 } from '../lib/sessions'
 
-type Props = { selectedId: string; onSelect: (id: string) => void }
+type Props = {
+  selectedId: string
+  onSelect: (id: string) => void
+  /** The user clicked a session in the list. */
+  onPick: () => void
+  /** Something went wrong, and the message is in this list. */
+  onError: () => void
+}
 
-export default function SessionPicker({ selectedId, onSelect }: Props) {
+export default function SessionPicker({ selectedId, onSelect, onPick, onError }: Props) {
   const [sessions, setSessions] = useState<ChatSession[] | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -32,7 +39,10 @@ export default function SessionPicker({ selectedId, onSelect }: Props) {
     }
   }, [onSelect])
 
-  const selected = sessions?.find((s) => s.id === selectedId)
+  // On a small screen the list is closed, so open it to show the message.
+  useEffect(() => {
+    if (error) onError()
+  }, [error])
 
   /** Runs one change at a time, and shows why it failed. */
   async function change(action: string, task: () => Promise<void>) {
@@ -85,35 +95,46 @@ export default function SessionPicker({ selectedId, onSelect }: Props) {
   }
 
   return (
-    <section>
-      {sessions ? (
-        <div className="toolbar">
-          <label htmlFor="session">Session</label>
-          <select id="session" value={selectedId} onChange={(e) => onSelect(e.target.value)}>
-            {sessions.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.title}
-              </option>
-            ))}
-          </select>
-          <button onClick={addSession} disabled={busy}>
-            New session
-          </button>
-          <button onClick={() => selected && rename(selected)} disabled={busy || !selected}>
-            Rename
-          </button>
-          <button
-            className="danger"
-            onClick={() => selected && remove(selected)}
-            disabled={busy || !selected}
-          >
-            Delete
-          </button>
-        </div>
-      ) : (
-        !error && <p>Loading sessions…</p>
+    <section className="sessions">
+      <button className="new-session" onClick={addSession} disabled={busy || !sessions}>
+        New session
+      </button>
+      <h2 id="sessions-heading">Sessions</h2>
+      {!sessions && !error && <p className="muted side-note">Loading sessions…</p>}
+      <ul aria-labelledby="sessions-heading">
+        {sessions?.map((session) => {
+          const current = session.id === selectedId
+          return (
+            <li key={session.id}>
+              <button
+                className="side-item"
+                aria-current={current ? 'true' : undefined}
+                onClick={() => {
+                  onSelect(session.id)
+                  onPick()
+                }}
+              >
+                {session.title}
+              </button>
+              {current && (
+                <div className="session-actions">
+                  <button onClick={() => rename(session)} disabled={busy}>
+                    Rename
+                  </button>
+                  <button className="danger" onClick={() => remove(session)} disabled={busy}>
+                    Delete session
+                  </button>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {error && (
+        <p role="alert" className="error side-note">
+          {error}
+        </p>
       )}
-      {error && <p role="alert" className="error">{error}</p>}
     </section>
   )
 }

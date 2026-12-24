@@ -115,3 +115,29 @@ export function canReprocess({ status }: DocumentRow): boolean {
 export async function reprocessDocument(documentId: string): Promise<void> {
   await request('POST', `/api/documents/${documentId}/ingest`)
 }
+
+const STATUS_LABELS: Record<string, string> = {
+  waiting: 'Waiting',
+  uploading: 'Uploading…',
+  done: 'Done',
+  uploaded: 'Waiting',
+  processing: 'Processing',
+  ready: 'Ready',
+  failed: 'Failed',
+}
+
+/** The word shown for an upload's or a document's status. */
+export function statusLabel(status: string): string {
+  return STATUS_LABELS[status] ?? status
+}
+
+/** "Today, 4:10 pm", "Yesterday", or the date. */
+export function formatAdded(created: string, now = new Date()): string {
+  const date = new Date(created)
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  if (date.toDateString() === now.toDateString()) {
+    return `Today, ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+  }
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday'
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
