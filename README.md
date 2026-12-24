@@ -1,0 +1,118 @@
+# Document upload
+
+Signed-in users upload documents to private Supabase storage. A Python worker
+extracts their text, splits it into chunks, creates embeddings and saves them in
+the same Supabase project (Postgres with pgvector).
+
+A document's status goes `uploaded` → `processing` → `ready` or `failed`.
+
+## Setup
+
+1. In the Supabase SQL Editor, run `supabase/setup.sql` once, then
+   `supabase/ingestion.sql`, `api.sql` and
+   `search.sql` once each.
+2. For local testing, turn off **Confirm email** under Authentication, Sign In /
+   Providers. To keep it on, set the Site URL to `http://localhost:5173` under
+   Authentication, URL Configuration.
+3. Create the three env files. Git ignores them.
+
+```
+# web/.env.local
+VITE_SUPABASE_URL=https://<project>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+VITE_API_URL=http://localhost:8000
+
+# backend/worker/.env
+SUPABASE_URL=https://<project>.supabase.co
+SUPABASE_SECRET_KEY=sb_secret_...
+DATABASE_URL=postgresql://...   # Connect > Session pooler, port 5432
+
+# backend/api/.env (copy backend/api/.env.example)
+SUPABASE_URL=https://<project>.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+ALLOWED_ORIGIN=http://localhost:5173
+LLM_API_KEY=...
+```
+
+The secret key and the database URL ignore all access rules. Keep them out of
+`web/`, out of any variable starting with `VITE_`, out of logs and out of Git.
+In the database URL, encode special characters in the password (`@` is `%40`).
+
+## Layout
+
+```
+web/              React website
+backend/api/      FastAPI service: routes and its tests
+backend/rag/      parsing, chunking, embedding, search, prompt and LLM call
+backend/worker/   processes uploaded documents, and its tests
+supabase/         database setup
+```
+
+`rag/` imports nothing from `api/` or `worker/`; both of them use it.
+
+## Install
+
+Needs Node.js and Python 3.11 or newer. The API and the worker each have their
+own virtualenv.
+
+```sh
+cd web && npm install
+
+cd backend
+python3 -m venv api/.venv    && api/.venv/bin/pip install -r api/requirements-dev.txt
+python3 -m venv worker/.venv && worker/.venv/bin/pip install -r worker/requirements-dev.txt
+```
+
+## Running everything
+
+Three programs, each in its own terminal. Python commands run from `backend/`.
+
+```sh
+cd backend && api/.venv/bin/uvicorn api.main:app --reload --no-access-log  # http://localhost:8000/docs
+cd backend && worker/.venv/bin/python -m worker.ingest                     # processes uploads
+cd web     && npm run dev                                                  # http://localhost:5173
+```
+
+The website needs the API, and documents stay `uploaded` until the worker runs.
+
+## Worker
+
+```sh
+worker/.venv/bin/python -m worker.ingest          # keep running; checks every 5 seconds
+worker/.venv/bin/python -m worker.ingest --once   # process everything waiting, then stop
+worker/.venv/bin/python -m worker.check_search --document <id> "How many sick days do I get?"
+worker/.venv/bin/python -m rag.chunking <file>    # show the chunks of a local file
+worker/.venv/bin/python -m rag.doc_parsing <file> # save a parsed local file to rag/parsed/
+worker/.venv/bin/python -m worker.storage         # download waiting files
+```
+
+The first run downloads the models. Ctrl+C finishes the current document, then
+stops. Run only one worker per computer: at startup it deletes the temporary
+downloads a killed worker left behind.
+
+A damaged, protected or empty file is marked `failed` at once. Other errors are
+retried, up to 3 attempts. If the worker is killed, its document becomes
+available again after 60 minutes.
+
+## API
+
+The website uses it for sessions, documents and chat. Each user can keep 30
+documents and, counted in memory, send 20 uploads and 5 questions a minute and
+30 questions in 24 hours. For Supabase it takes the publishable key only, never
+the secret key or `DATABASE_URL`.
+
+## Tests
+
+```sh
+cd web && npm test
+
+cd backend
+api/.venv/bin/python -m pytest
+worker/.venv/bin/python -m unittest discover -s worker -t .
+```
+
+The database tests use a temporary local Postgres, not the Supabase project.
+
+## Before opening the site to the public
+
+Add per-user storage limits and turn email confirmation back on.

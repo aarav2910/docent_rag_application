@@ -1,0 +1,11 @@
+.env
+.env.*
+node_modules/
+web/dist/
+__pycache__/
+.venv/
+backend/worker/downloads/
+.DS_Store
+backend/rag/parsed/
+!backend/api/.env.example
+.pytest_cache/

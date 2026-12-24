@@ -1,0 +1,223 @@
+import uuid
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import httpx
+import openai
+import pytest
+
+from rag import answer, embedding, llm
+from rag.prompt import SYSTEM_PROMPT, build_messages, cite
+from api.tests.conftest import signed_in
+
+A, B = signed_in("user-a"), signed_in("user-b")
+
+
+def chunk(n=1, **changes):
+    return {
+        "chunk_id": n, "document_id": str(uuid.UUID(int=n)), "file_name": "handbook.pdf",
+        "text": f"Chunk {n} text.", "heading_path": ["Leave policy"], "page_start": 12,
+        "page_end": 12, "score": 0.8, **changes,
+    }
+
+
+@pytest.fixture
+def model(monkeypatch):
+    """Records what was embedded and what the LLM was sent."""
+    fake = SimpleNamespace(embedded=[], sent=[], answer="Ten days [1].")
+
+    def embed(text):
+        fake.embedded.append(text)
+        return [0.0] * 384
+
+    def ask(settings, messages):
+        fake.sent.append(messages)
+        return fake.answer
+
+    monkeypatch.setattr(answer, "embed_question", embed)
+    monkeypatch.setattr(answer, "ask_llm", ask)
+    return fake
+
+
+@pytest.fixture
+def session(project):
+    row = project.add("sessions", "user-a", title="s")
+    project.matches[row["id"]] = [chunk(1), chunk(2)]
+    return row
+
+
+def ask(web, session, question, headers=A):
+    url = f"/api/sessions/{session['id']}/chat"
+    return web.post(url, headers=headers, json={"question": question})
+
+
+def remember(project, session, number):
+    project.add(
+        "messages", "user-a", session_id=session["id"], question=f"Q{number}",
+        answer=f"A{number} [1].", sources=[],
+    )
+
+
+def test_answer_is_returned_with_its_source_and_saved(project, web, session, model):
+    response = ask(web, session, "  How many sick days?  ")
+
+    body = response.json()
+    assert response.status_code == 200
+    assert body["answer"] == "Ten days [1]." and body["question"] == "How many sick days?"
+    assert body["sources"] == [
+        {
+            "number": 1, "document_id": str(uuid.UUID(int=1)), "file_name": "handbook.pdf",
+            "heading": "Leave policy", "page_start": 12, "page_end": 12, "text": "Chunk 1 text.",
+        }
+    ]
+    assert project.tables["messages"][0]["id"] == body["id"]
+    assert project.searches[0]["p_match_count"] == 5
+
+
+def test_only_the_last_5_exchanges_of_this_session_oldest_first(project, web, session, model):
+    other = project.add("sessions", "user-a", title="other")
+    for number in range(1, 8):
+        remember(project, session, number)
+    remember(project, other, 99)
+
+    ask(web, session, "Next?")
+
+    messages = model.sent[0]
+    assert messages[0] == {"role": "system", "content": SYSTEM_PROMPT}
+    assert [m["content"] for m in messages[1:-1:2]] == ["Q3", "Q4", "Q5", "Q6", "Q7"]
+    assert messages[2] == {"role": "assistant", "content": "A3."}
+    assert len(messages) == 12
+
+
+def test_a_follow_up_is_searched_with_the_previous_question(project, web, session, model):
+    ask(web, session, "How many sick days do employees get?")
+    ask(web, session, "What about interns?")
+
+    assert model.embedded == [
+        "How many sick days do employees get?",
+        "How many sick days do employees get? What about interns?",
+    ]
+    assert model.sent[1][-1]["content"].endswith("Question: What about interns?")
+
+
+def test_with_no_chunks_the_llm_is_not_called(project, web, session, model):
+    project.matches[session["id"]] = []
+
+    response = ask(web, session, "Anything?")
+
+    assert response.json()["answer"] == answer.NOTHING_FOUND
+    assert response.json()["sources"] == [] and model.sent == []
+
+
+def test_citations_that_match_no_source_are_removed(project, web, session, model):
+    project.matches[session["id"]] = [chunk(1)]
+    model.answer = "Ten days [1]. Also twelve [9]."
+
+    body = ask(web, session, "Days?").json()
+
+    assert body["answer"] == "Ten days [1]. Also twelve."
+    assert [source["number"] for source in body["sources"]] == [1]
+
+
+@pytest.mark.parametrize(
+    "answer,expected,numbers",
+    [
+        ("Yes [2].", "Yes [2].", [2]),
+        ("Yes [1, 2, 7].", "Yes [1][2].", [1, 2]),
+        ("Yes 【2†L1-L3】.", "Yes [2].", [2]),
+        ("No sources here.", "No sources here.", []),
+    ],
+)
+def test_citation_forms(answer, expected, numbers):
+    text, sources = cite(answer, [chunk(1), chunk(2)])
+
+    assert (text, [s["number"] for s in sources]) == (expected, numbers)
+
+
+def test_empty_heading_and_pages_are_left_out():
+    plain = chunk(1, heading_path=None, page_start=None, page_end=None)
+
+    content = build_messages([], [plain, chunk(2, page_end=13)], "Q?")[-1]["content"]
+
+    assert "[1] handbook.pdf\nChunk 1 text." in content
+    assert "[2] handbook.pdf | Leave policy | pages 12-13\n" in content
+
+
+def rate_limited():
+    response = httpx.Response(429, request=httpx.Request("POST", "https://llm.test"))
+    return openai.RateLimitError("slow down", response=response, body=None)
+
+
+def reply(content):
+    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+
+
+@pytest.mark.parametrize(
+    "outcome,status,code",
+    [
+        (rate_limited(), 429, "AI_BUSY"),
+        (RuntimeError("private prompt"), 502, "AI_ERROR"),
+        (reply(""), 502, "AI_ERROR"),
+        (reply(None), 502, "AI_ERROR"),
+    ],
+)
+def test_llm_failures(project, web, session, monkeypatch, caplog, outcome, status, code):
+    client = MagicMock()
+    create = client.chat.completions.create
+    if isinstance(outcome, Exception):
+        create.side_effect = outcome
+    else:
+        create.return_value = outcome
+    monkeypatch.setattr(llm.openai, "OpenAI", lambda **options: client)
+    monkeypatch.setattr(answer, "embed_question", lambda text: [0.0] * 384)
+
+    response = ask(web, session, "Days?")
+
+    assert (response.status_code, response.json()["error"]["code"]) == (status, code)
+    assert project.tables["messages"] == []
+    assert "private prompt" not in response.text + caplog.text
+    options = create.call_args.kwargs
+    assert (options["temperature"], options["max_tokens"]) == (0, 1500)
+
+
+def test_the_answer_is_returned_even_if_saving_fails(project, web, session, model):
+    project.insert_error = RuntimeError("down")
+
+    response = ask(web, session, "Days?")
+
+    assert response.status_code == 200
+    assert response.json()["id"] is None and response.json()["answer"] == "Ten days [1]."
+
+
+@pytest.mark.parametrize("question", ["", "   ", "x" * 1001])
+def test_bad_questions(project, web, session, model, question):
+    assert ask(web, session, question).status_code == 400
+    assert model.sent == []
+
+
+def test_history_is_newest_first(project, web, session, model):
+    ask(web, session, "First?")
+    ask(web, session, "Second?")
+
+    body = web.get(f"/api/sessions/{session['id']}/messages", headers=A).json()
+
+    assert [m["question"] for m in body["items"]] == ["Second?", "First?"]
+    assert body["total"] == 2 and body["items"][0]["sources"][0]["number"] == 1
+
+
+def test_another_users_session_is_not_found(project, web, session, model):
+    url = f"/api/sessions/{session['id']}/messages"
+
+    assert ask(web, session, "Days?", headers=B).status_code == 404
+    assert web.get(url, headers=B).status_code == 404
+    assert model.sent == [] and project.searches == []
+
+
+def test_the_question_gets_the_prefix(monkeypatch):
+    fake = MagicMock()
+    fake.encode.return_value = [[1, 0]]
+    monkeypatch.setattr(embedding, "load_model", lambda: fake)
+
+    assert embedding.embed_question("Days?") == [1.0, 0.0]
+    assert fake.encode.call_args.args[0] == [embedding.QUESTION_PREFIX + "Days?"]
+    assert fake.encode.call_args.kwargs["normalize_embeddings"]

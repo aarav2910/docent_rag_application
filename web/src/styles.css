@@ -1,0 +1,137 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f7f9, #0f1115);
+  --surface: light-dark(#ffffff, #181b21);
+  --text: light-dark(#161a22, #e8eaef);
+  --muted: light-dark(#667085, #98a2b3);
+  --border: light-dark(#e3e6eb, #2a2f38);
+  --accent: light-dark(#4f46e5, #6d66f0);
+  --danger: light-dark(#c6282e, #ff8589);
+  --success: light-dark(#157347, #5fd39a);
+  font-family: system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 1.4rem; margin: 0; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+.loading, .empty { color: var(--muted); text-align: center; padding: 2rem 1rem; }
+
+input, button, select {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+}
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: 0.6; cursor: default; }
+:focus-visible, .dropzone:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.primary:hover:not(:disabled) { border-color: var(--accent); filter: brightness(1.08); }
+.danger { color: var(--danger); }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.alert, .notice { margin: 0; padding: 0.6rem 0.75rem; border: 1px solid; border-radius: 8px; }
+.alert { color: var(--danger); }
+.notice { color: var(--success); }
+.error { color: var(--danger); }
+
+.auth { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
+.auth .card { width: 100%; max-width: 23rem; padding: 2rem; }
+.auth h1 + p { margin: 0.25rem 0 1.5rem; }
+form, form label { display: grid; gap: 0.35rem; }
+form { gap: 1rem; }
+form label { font-size: 0.9rem; font-weight: 500; }
+.switch { text-align: center; margin: 1.25rem 0 0; font-size: 0.9rem; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.topbar strong { margin-right: auto; }
+.email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+.topbar button { white-space: nowrap; }
+.page { max-width: 54rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; display: grid; gap: 1.25rem; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.toolbar select { flex: 1; min-width: 10rem; }
+
+.dropzone {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 2rem 1rem;
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.dropzone:hover, .dropzone.dragging { border-color: var(--accent); }
+.dropzone .muted { font-size: 0.875rem; }
+
+.uploads { list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.4rem; }
+.uploads:empty { display: none; }
+.uploads li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; font-size: 0.9rem; }
+.uploads li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.uploads small { width: 100%; }
+
+.badge { font-size: 0.75rem; padding: 0.1rem 0.55rem; border-radius: 999px; border: 1px solid currentColor; color: var(--muted); white-space: nowrap; }
+.badge.uploading, .badge.uploaded, .badge.processing { color: var(--accent); }
+.badge.done, .badge.ready { color: var(--success); }
+.badge.failed { color: var(--danger); }
+
+.detail { display: block; margin-top: 0.25rem; max-width: 18rem; }
+.table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 500; }
+td:first-child { overflow-wrap: anywhere; min-width: 10rem; }
+tbody tr:last-child td { border-bottom: 0; }
+td button { padding: 0.25rem 0.6rem; white-space: nowrap; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
+
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.panel { display: grid; gap: 1.25rem; min-width: 0; }
+.panel[hidden] { display: none; }
+
+.chat { display: grid; gap: 0.75rem; }
+.chat p { margin: 0; }
+.older { justify-self: center; }
+.messages { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; }
+.messages:empty { display: none; }
+.messages li { display: grid; gap: 0.5rem; min-width: 0; }
+.messages p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.question { justify-self: end; max-width: 85%; padding: 0.5rem 0.8rem; border-radius: 12px; background: var(--accent); color: #fff; }
+.answer { justify-self: start; max-width: 95%; padding: 0.7rem 0.9rem; }
+.cite { padding: 0 0.15rem; border: 0; background: none; color: var(--accent); font-weight: 600; }
+.source { margin-top: 0.6rem; padding: 0.6rem 0.75rem; border-left: 3px solid var(--accent); background: var(--bg); font-size: 0.875rem; max-height: 16rem; overflow-y: auto; }
+.source strong { display: block; overflow-wrap: anywhere; }
+.ask { display: flex; align-items: end; gap: 0.6rem; }
+.ask textarea { flex: 1; min-width: 0; resize: vertical; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.75rem; }
+
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Keeps visually hidden text inside the table's own scroll area. */
+.table { position: relative; }
+
+/* On phones each document becomes a small block, so Delete stays on screen. */
+@media (max-width: 34rem) {
+  thead { display: none; }
+  table, tbody { display: block; }
+  tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; padding: 0.8rem 0.9rem; border-bottom: 1px solid var(--border); }
+  tbody tr:last-child { border-bottom: 0; }
+  td { padding: 0; border: 0; }
+  td:first-child { width: 100%; min-width: 0; }
+  td:last-child { margin-left: auto; }
+}
