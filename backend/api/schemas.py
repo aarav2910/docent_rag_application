@@ -1,10 +1,10 @@
 """Request and response models."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, SecretStr, StringConstraints, field_validator
 
 # Postgres cannot store the NUL character
 Title = Annotated[
@@ -84,8 +84,25 @@ Question = Annotated[
 ]
 
 
+class ModelChoice(BaseModel):
+    """The user's own model. The key is used for one request and never kept."""
+
+    provider: Literal["openai", "gemini", "anthropic"]
+    name: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._:/-]{1,100}$")]
+    api_key: SecretStr
+
+    @field_validator("api_key")
+    @classmethod
+    def fits_in_a_header(cls, key: SecretStr) -> SecretStr:
+        value = key.get_secret_value()
+        if not (0 < len(value) <= 500 and all("!" <= c <= "~" for c in value)):
+            raise ValueError("not an API key")
+        return key
+
+
 class ChatRequest(BaseModel):
     question: Question
+    model: ModelChoice | None = None  # None: the app's free model
 
 
 class Source(BaseModel):

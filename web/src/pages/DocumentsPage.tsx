@@ -1,8 +1,10 @@
 import type { User } from '@supabase/supabase-js'
 import { useEffect, useRef, useState } from 'react'
+import { loadModels, modelChoice, saveModels, type ModelSettings } from '../lib/models'
 import { supabase } from '../lib/supabase'
 import Chat from './Chat'
 import DocumentTable from './DocumentTable'
+import ModelPicker from './ModelPicker'
 import SessionPicker from './SessionPicker'
 import ThemeSwitch from './ThemeSwitch'
 import Uploader from './Uploader'
@@ -11,6 +13,7 @@ export default function DocumentsPage({ user }: { user: User }) {
   const [error, setError] = useState('')
   const [sessionId, setSessionId] = useState('')
   const [uploadCount, setUploadCount] = useState(0)
+  const [models, setModels] = useState(() => loadModels(user.id))
   const [tab, setTab] = useState<'documents' | 'chat'>('documents')
   // Only matters on small screens, where the sidebar is closed until asked for.
   const [menuOpen, setMenuOpen] = useState(false)
@@ -41,6 +44,11 @@ export default function DocumentsPage({ user }: { user: User }) {
   function show(next: 'documents' | 'chat') {
     setTab(next)
     if (menuOpen) closeMenu()
+  }
+
+  function changeModels(next: ModelSettings) {
+    setModels(next)
+    saveModels(user.id, next)
   }
 
   async function signOut() {
@@ -96,6 +104,7 @@ export default function DocumentsPage({ user }: { user: User }) {
           >
             Chat
           </button>
+          <ModelPicker settings={models} onChange={changeModels} />
         </nav>
         <div className="account">
           <span className="muted email" title={user.email}>
@@ -124,6 +133,7 @@ export default function DocumentsPage({ user }: { user: User }) {
               key={sessionId}
               sessionId={sessionId}
               active={tab === 'chat'}
+              model={modelChoice(models)}
               onShowDocuments={() => show('documents')}
             />}
         </div>

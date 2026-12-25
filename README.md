@@ -96,7 +96,10 @@ available again after 60 minutes.
 
 ## API
 
-The website uses it for sessions, documents and chat. Each user can keep 30
+The website uses it for sessions, documents and chat. A user can also pick
+ChatGPT, Gemini or Claude under **Model** in the sidebar and use their own API
+key. The key stays in their browser, is sent with each question and is not stored
+or logged by the API, and these questions do not count toward the free ones. Each user can keep 30
 documents and, counted in memory, send 20 uploads and 5 questions a minute and
 30 questions in 24 hours. For Supabase it takes the publishable key only, never
 the secret key or `DATABASE_URL`.

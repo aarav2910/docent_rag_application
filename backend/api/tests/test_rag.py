@@ -8,6 +8,7 @@ import pytest
 
 from rag import answer, embedding, llm
 from rag.prompt import SYSTEM_PROMPT, build_messages, cite
+from api import limits
 from api.tests.conftest import signed_in
 
 A, B = signed_in("user-a"), signed_in("user-b")
@@ -221,3 +222,68 @@ def test_the_question_gets_the_prefix(monkeypatch):
     assert embedding.embed_question("Days?") == [1.0, 0.0]
     assert fake.encode.call_args.args[0] == [embedding.QUESTION_PREFIX + "Days?"]
     assert fake.encode.call_args.kwargs["normalize_embeddings"]
+
+
+OWN = {"provider": "anthropic", "name": "claude-sonnet-5-6", "api_key": "sk-private-key"}
+
+
+def ask_own(web, session, model=OWN):
+    url = f"/api/sessions/{session['id']}/chat"
+    return web.post(url, headers=A, json={"question": "Days?", "model": model})
+
+
+def fake_openai(monkeypatch, outcome):
+    """Records how the client was made. `outcome` is a reply or an error."""
+    client, made = MagicMock(), []
+    create = client.chat.completions.create
+    if isinstance(outcome, Exception):
+        create.side_effect = outcome
+    else:
+        create.return_value = outcome
+    monkeypatch.setattr(llm.openai, "OpenAI", lambda **options: made.append(options) or client)
+    monkeypatch.setattr(answer, "embed_question", lambda text: [0.0] * 384)
+    return made, create
+
+
+@pytest.mark.parametrize("provider", list(llm.PROVIDERS))
+def test_own_key_goes_to_that_provider_only(project, web, session, monkeypatch, provider):
+    made, create = fake_openai(monkeypatch, reply("Ten [1]."))
+
+    response = ask_own(web, session, {**OWN, "provider": provider})
+
+    assert response.status_code == 200 and "sk-private-key" not in response.text
+    assert made[0]["base_url"] == llm.PROVIDERS[provider]
+    assert made[0]["api_key"] == "sk-private-key"
+    assert create.call_args.kwargs["model"] == "claude-sonnet-5-6"
+    assert "temperature" not in create.call_args.kwargs
+    assert "sk-private-key" not in str(project.tables["messages"])
+
+
+def test_own_key_does_not_use_the_free_questions(project, web, session, monkeypatch):
+    fake_openai(monkeypatch, reply("Ten [1]."))
+
+    ask_own(web, session)
+
+    assert limits.questions.total("user-a") == 0
+
+
+def test_a_rejected_key_is_reported_without_signing_out(project, web, session, monkeypatch, caplog):
+    failed = httpx.Response(401, request=httpx.Request("POST", "https://llm.test"))
+    error = openai.AuthenticationError("bad sk-private-key", response=failed, body=None)
+    fake_openai(monkeypatch, error)
+
+    response = ask_own(web, session)
+
+    assert (response.status_code, response.json()["error"]["code"]) == (400, "MODEL_ERROR")
+    assert "sk-private-key" not in response.text + caplog.text
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"provider": "other"}, {"name": "a b"}, {"api_key": ""}, {"api_key": "sk-private key"}],
+)
+def test_bad_model_choice(project, web, session, model, change):
+    response = ask_own(web, session, {**OWN, **change})
+
+    assert response.status_code == 400 and "sk-private" not in response.text
+    assert model.sent == []

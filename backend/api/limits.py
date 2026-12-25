@@ -50,6 +50,7 @@ class Counter:
 
 questions = Counter(window=DAY)
 uploads = Counter(window=MINUTE)
+own_questions = Counter(window=MINUTE)  # asked with the user's own key
 _upload_locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
 
 
@@ -68,6 +69,12 @@ def count_question(user_id: str, settings: Settings) -> None:
         raise rate_limited("Too many questions. Please wait a minute.")
 
 
+def count_own_question(user_id: str, settings: Settings) -> None:
+    """These cost the app no AI credit, so only the pace is limited."""
+    if own_questions.add(user_id, [(settings.questions_per_minute, MINUTE)]):
+        raise rate_limited("Too many questions. Please wait a minute.")
+
+
 def count_upload(user_id: str, settings: Settings) -> None:
     if uploads.add(user_id, [(settings.uploads_per_minute, MINUTE)]):
         raise rate_limited("Too many uploads. Please wait a minute.")
@@ -82,3 +89,4 @@ def upload_lock(user_id: str) -> threading.Lock:
 def reset() -> None:
     questions.times.clear()
     uploads.times.clear()
+    own_questions.times.clear()

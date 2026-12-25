@@ -21,7 +21,7 @@ from api.errors import ApiError, error_response
 from api.files import too_large
 from api.limits import questions
 from rag.embedding import load_model
-from rag.llm import AIBusy, AIError
+from rag.llm import AIBusy, AIError, OwnKeyError
 from api.routes import chat, documents, sessions
 from api.schemas import Health, Limits, Me, Usage
 
@@ -90,6 +90,9 @@ def handle_api_error(request: Request, error: ApiError):
 
 @app.exception_handler(AIError)
 def handle_ai_error(request: Request, error: AIError):
+    if isinstance(error, OwnKeyError):
+        # Not 401: the website would take that as being signed out
+        return error_response(400, "MODEL_ERROR", str(error))
     if isinstance(error, AIBusy):
         return error_response(429, "AI_BUSY", "The AI service is busy. Please try again soon.")
     return error_response(502, "AI_ERROR", "The AI service could not answer. Please try again.")

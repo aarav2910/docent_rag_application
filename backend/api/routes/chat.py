@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends, Query
 
 from api.auth import CurrentUser, current_user
 from api.config import Settings, get_settings
-from api.limits import count_question
+from api.limits import count_own_question, count_question
 from rag.answer import answer_question
+from rag.llm import OwnModel
 from api.routes.common import page, require_session
 from api.schemas import ChatRequest, Message, MessageList
 
@@ -25,8 +26,14 @@ def chat(
     settings: Settings = Depends(get_settings),
 ) -> Message:
     require_session(user, session_id)
-    count_question(user.id, settings)  # failed answers count too
-    answer, sources = answer_question(user.client, settings, str(session_id), body.question)
+    # Failed answers count too
+    if body.model is None:
+        count_question(user.id, settings)
+        llm = settings
+    else:
+        count_own_question(user.id, settings)
+        llm = OwnModel(body.model.provider, body.model.name, body.model.api_key)
+    answer, sources = answer_question(user.client, llm, str(session_id), body.question)
     values = {
         "session_id": str(session_id),
         "question": body.question,

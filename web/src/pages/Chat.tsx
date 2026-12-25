@@ -18,6 +18,7 @@ import {
   type Usage,
 } from '../lib/chat'
 import { isPending, listDocuments } from '../lib/documents'
+import { providerLabel, type ModelChoice } from '../lib/models'
 import Answer from './Answer'
 import SourcePanel from './SourcePanel'
 
@@ -25,9 +26,15 @@ import SourcePanel from './SourcePanel'
  * The chat of one session. The page gives each session its own copy, so a late
  * answer can never appear in another one. `active` is true while its tab shows.
  */
-type Props = { sessionId: string; active: boolean; onShowDocuments: () => void }
+type Props = {
+  sessionId: string
+  active: boolean
+  /** The user's own model, or undefined for the free one. */
+  model?: ModelChoice
+  onShowDocuments: () => void
+}
 
-export default function Chat({ sessionId, active, onShowDocuments }: Props) {
+export default function Chat({ sessionId, active, model, onShowDocuments }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -142,7 +149,7 @@ export default function Chat({ sessionId, active, onShowDocuments }: Props) {
     setQuestion('')
     setError('')
     try {
-      const message = await askQuestion(sessionId, text)
+      const message = await askQuestion(sessionId, text, model)
       setMessages((shown) => mergeMessages(shown, [message]))
       if (message.id !== null) setTotal((n) => n + 1)
     } catch (e) {
@@ -235,10 +242,16 @@ export default function Chat({ sessionId, active, onShowDocuments }: Props) {
               Send
             </button>
           </form>
-          {usage && (
+          {model ? (
             <small className="muted">
-              {usage.used} of {usage.limit} questions used today
+              Answered by {providerLabel(model.provider)} ({model.name}) with your key
             </small>
+          ) : (
+            usage && (
+              <small className="muted">
+                {usage.used} of {usage.limit} free questions used today
+              </small>
+            )
           )}
         </div>
         <div ref={end} />

@@ -1,4 +1,5 @@
 import { request } from './api'
+import type { ModelChoice } from './models'
 
 export type Source = {
   number: number
@@ -21,8 +22,13 @@ export type Message = {
 export const MAX_QUESTION = 1000
 export const PAGE_SIZE = 50
 
-export function askQuestion(sessionId: string, question: string): Promise<Message> {
-  return request('POST', `/api/sessions/${sessionId}/chat`, { question })
+/** Without `model`, the app's free model answers. */
+export function askQuestion(
+  sessionId: string,
+  question: string,
+  model?: ModelChoice,
+): Promise<Message> {
+  return request('POST', `/api/sessions/${sessionId}/chat`, { question, ...(model && { model }) })
 }
 
 /** Newest first. `offset` is how many of the newest messages to skip. */

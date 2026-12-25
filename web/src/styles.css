@@ -317,3 +317,14 @@ mark { background: var(--highlight); color: var(--on-highlight); }
 @media (prefers-reduced-transparency: reduce) {
   .composer { background: var(--glass-strong); }
 }
+
+/* The model dialog */
+.models { width: min(420px, calc(100vw - 32px)); padding: 24px; color: var(--ink); background: var(--glass-strong); backdrop-filter: var(--blur); border: 1px solid var(--edge); border-radius: 24px; box-shadow: 0 16px 48px var(--lift); }
+.models::backdrop { background: rgb(8 12 24 / 0.45); }
+.models h2 { margin: 0; font-size: 20px; font-weight: 500; }
+.models p { margin: 0; font-size: 14px; }
+.models fieldset { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; border: 0; }
+.models fieldset label { display: flex; align-items: center; gap: 6px; }
+.models input[type='radio'] { margin: 0; padding: 0; box-shadow: none; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.dialog-actions .danger { margin-right: auto; }
