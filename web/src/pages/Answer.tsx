@@ -1,4 +1,7 @@
+import { Fragment } from 'react'
 import { pageLabel, splitCitations, type Source } from '../lib/chat'
+import { splitMath } from '../lib/math'
+import Formula from './Formula'
 
 type Props = {
   answer: string
@@ -13,19 +16,28 @@ export default function Answer({ answer, sources, open, onToggle }: Props) {
   return (
     <>
       <p className="answer-text">
-        {splitCitations(answer, sources).map((part, index) =>
-          typeof part === 'string' ? (
-            part
+        {/* Formulas first, so that nothing inside one is taken for a citation. */}
+        {splitMath(answer).map((piece, index) =>
+          typeof piece !== 'string' ? (
+            <Formula key={index} {...piece} />
           ) : (
-            <button
-              key={index}
-              className="marker"
-              aria-label={`Source ${part.number}`}
-              aria-expanded={open === part.number}
-              onClick={(e) => onToggle(part, e.currentTarget)}
-            >
-              {part.number}
-            </button>
+            <Fragment key={index}>
+              {splitCitations(piece, sources).map((part, inner) =>
+                typeof part === 'string' ? (
+                  part
+                ) : (
+                  <button
+                    key={inner}
+                    className="marker"
+                    aria-label={`Source ${part.number}`}
+                    aria-expanded={open === part.number}
+                    onClick={(e) => onToggle(part, e.currentTarget)}
+                  >
+                    {part.number}
+                  </button>
+                ),
+              )}
+            </Fragment>
           ),
         )}
       </p>
