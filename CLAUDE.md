@@ -55,5 +55,6 @@ In `web/`, Supabase calls live in `src/lib/` and UI in `src/pages/`. `App.tsx` h
 - The secret key belongs only in `backend/worker/.env`, never anywhere in `web/`. `web/dist` contains the text `sb_secret_` from the Supabase library itself, so to check for a leak search for the prefix followed by key characters.
 - The allowed types are also in `backend/rag/doc_parsing.py` (`SUPPORTED`).
 - `DATABASE_URL` belongs in `backend/worker/.env`. The root `.env` has one for a different project.
-- The embedding model name is `EMBEDDING_MODEL` in `rag/embedding.py`; its 384 dimensions must match `vector(384)`. Search prefixes the question only, never chunks.
+- Embeddings come from OpenAI: `EMBEDDING_MODEL` in `rag/embedding.py`, asked for 384 dimensions to match `vector(384)`. No prefix on questions or chunks. `rag/` is given the app's `OPENAI_API_KEY` by its caller (from `Settings` in the API, `db.openai_api_key()` in the worker), never a user's chat key.
+- `TOKENIZER_MODEL` in `rag/chunking.py` (BGE) only counts tokens for chunk sizes; it is not the embedding model.
 - Tests mock Supabase storage and use a throwaway local Postgres (`worker/tests/local_db.py`), so they do not exercise real uploads or the access rules.

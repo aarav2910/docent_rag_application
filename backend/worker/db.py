@@ -12,6 +12,7 @@ import psycopg
 from dotenv import load_dotenv
 from pgvector.psycopg import register_vector
 from psycopg.rows import dict_row
+from pydantic import SecretStr
 
 from rag.chunking import Chunk
 
@@ -27,6 +28,14 @@ def database_url() -> str:
     if not url:
         raise RuntimeError("Set DATABASE_URL in worker/.env")
     return url
+
+
+def openai_api_key() -> SecretStr:
+    load_dotenv(HERE / ".env")
+    key = os.environ.get("OPENAI_API_KEY")
+    if not key:
+        raise RuntimeError("Set OPENAI_API_KEY in worker/.env")
+    return SecretStr(key)
 
 
 def connect() -> psycopg.Connection:

@@ -30,7 +30,8 @@ def model(monkeypatch):
         embedded=[], sent=[], rewrites=[], answer="Ten days [1].", rewrite="Rewritten?"
     )
 
-    def embed(text):
+    def embed(text, key):
+        assert key.get_secret_value() == "test-openai-key"
         fake.embedded.append(text)
         return [0.0] * 384
 
@@ -142,7 +143,7 @@ def test_a_failed_rewrite_searches_with_the_previous_question(
     outcome = outcome()
     client.chat.completions.create.side_effect = [outcome, reply("Ten [1].")]
     monkeypatch.setattr(llm.openai, "OpenAI", lambda **options: client)
-    monkeypatch.setattr(answer, "embed_question", lambda text: embedded.append(text) or [0.0] * 384)
+    monkeypatch.setattr(answer, "embed_question", lambda text, key: embedded.append(text) or [0.0] * 384)
 
     response = ask(web, session, "What about interns?")
 
@@ -219,7 +220,7 @@ def test_llm_failures(project, web, session, monkeypatch, caplog, outcome, statu
     else:
         create.return_value = outcome
     monkeypatch.setattr(llm.openai, "OpenAI", lambda **options: client)
-    monkeypatch.setattr(answer, "embed_question", lambda text: [0.0] * 384)
+    monkeypatch.setattr(answer, "embed_question", lambda text, key: [0.0] * 384)
 
     response = ask(web, session, "Days?")
 
@@ -263,14 +264,49 @@ def test_another_users_session_is_not_found(project, web, session, model):
     assert model.sent == [] and project.searches == []
 
 
-def test_the_question_gets_the_prefix(monkeypatch):
-    fake = MagicMock()
-    fake.encode.return_value = [[1, 0]]
-    monkeypatch.setattr(embedding, "load_model", lambda: fake)
+def fake_embeddings(monkeypatch, outcome=None):
+    """Records how OpenAI was called. `outcome` is an error for embeddings."""
+    client, made = MagicMock(), []
+    create = client.embeddings.create
+    create.side_effect = outcome or (
+        lambda **options: SimpleNamespace(data=[SimpleNamespace(index=0, embedding=[0.0] * 384)])
+    )
+    client.chat.completions.create.return_value = reply("Ten [1].")
+    monkeypatch.setattr(llm.openai, "OpenAI", lambda **options: made.append(options) or client)
+    return made, create
 
-    assert embedding.embed_question("Days?") == [1.0, 0.0]
-    assert fake.encode.call_args.args[0] == [embedding.QUESTION_PREFIX + "Days?"]
-    assert fake.encode.call_args.kwargs["normalize_embeddings"]
+
+def test_the_question_is_embedded_as_typed_with_the_apps_key(project, web, session, monkeypatch):
+    made, create = fake_embeddings(monkeypatch)
+
+    assert ask_own(web, session).status_code == 200
+
+    # The first client embeds; the user's own key only goes to their chat model
+    assert made[0]["api_key"] == "test-openai-key" and made[0]["base_url"] == embedding.BASE_URL
+    assert (made[0]["timeout"], made[0]["max_retries"]) == (10, 0)
+    assert made[1]["api_key"] == OWN["api_key"]
+    assert create.call_args.kwargs == {
+        "model": "text-embedding-3-small", "input": ["Days?"], "dimensions": 384,
+    }
+
+
+@pytest.mark.parametrize("path", ["chat", "chat/stream"])
+@pytest.mark.parametrize(
+    "failure,status,code",
+    [(rate_limited, 429, "AI_BUSY"), (lambda: RuntimeError("private words"), 502, "AI_ERROR")],
+)
+@pytest.mark.parametrize("own", [False, True])
+def test_an_embedding_failure_is_reported_like_an_llm_one(
+    project, web, session, monkeypatch, caplog, path, failure, status, code, own
+):
+    fake_embeddings(monkeypatch, failure())
+    body = {"question": "Days?", **({"model": OWN} if own else {})}
+
+    response = web.post(f"/api/sessions/{session['id']}/{path}", headers=A, json=body)
+
+    assert (response.status_code, response.json()["error"]["code"]) == (status, code)
+    assert project.tables["messages"] == [] and project.searches == []
+    assert "private words" not in response.text + caplog.text
 
 
 OWN = {"provider": "anthropic", "name": "claude-sonnet-5-6", "api_key": "sk-private-key"}
@@ -290,7 +326,7 @@ def fake_openai(monkeypatch, outcome):
     else:
         create.return_value = outcome
     monkeypatch.setattr(llm.openai, "OpenAI", lambda **options: made.append(options) or client)
-    monkeypatch.setattr(answer, "embed_question", lambda text: [0.0] * 384)
+    monkeypatch.setattr(answer, "embed_question", lambda text, key: [0.0] * 384)
     return made, create
 
 

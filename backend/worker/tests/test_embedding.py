@@ -1,50 +1,77 @@
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
+import httpx
 import numpy as np
+import openai
+from pydantic import SecretStr
 
 from rag import embedding
+from rag.llm import AIBusy, AIError
+
+KEY = SecretStr("sk-test-key")
+
+
+def answer(**options):
+    """Each text "n" gets a vector starting with n, listed in reverse order."""
+    data = [
+        SimpleNamespace(index=index, embedding=[float(text)] + [0.0] * 383)
+        for index, text in enumerate(options["input"])
+    ]
+    return SimpleNamespace(data=data[::-1])
 
 
 class EmbeddingTest(unittest.TestCase):
-    def test_returns_normalised_vectors_of_the_column_size(self):
-        vectors = embedding.embed(["Sick leave is ten days.", "Parking is behind the office."])
+    def setUp(self):
+        self.client = MagicMock()
+        self.create = self.client.embeddings.create
+        self.create.side_effect = answer
+        patcher = patch.object(embedding.openai, "OpenAI", return_value=self.client)
+        self.made = patcher.start()
+        self.addCleanup(patcher.stop)
 
-        self.assertEqual(vectors.shape, (2, embedding.DIMENSIONS))
-        np.testing.assert_allclose(np.linalg.norm(vectors, axis=1), 1.0, rtol=1e-5)
+    def test_sends_batches_and_keeps_the_order(self):
+        texts = [str(n) for n in range(250)]
 
-    def test_keeps_the_order_across_batches(self):
-        texts = [f"Rule number {n} about {'holidays ' * (n % 7)}" for n in range(70)]
+        vectors = embedding.embed(texts, KEY)
 
-        together = embedding.embed(texts)
-
-        for n in (0, 33, 69):
-            np.testing.assert_allclose(together[n], embedding.embed([texts[n]])[0], atol=1e-5)
-
-    def test_related_texts_are_closer(self):
-        leave, related, unrelated = embedding.embed(
-            [
-                "Employees get ten sick days per year.",
-                "How much paid time off is there for illness?",
-                "The server room is kept at 18 degrees.",
-            ]
+        self.assertEqual(vectors.shape, (250, 384))
+        np.testing.assert_array_equal(vectors[:, 0], range(250))
+        self.assertEqual(
+            [len(call.kwargs["input"]) for call in self.create.call_args_list], [100, 100, 50]
         )
+        self.assertEqual(self.create.call_args.kwargs["model"], "text-embedding-3-small")
+        self.assertEqual(self.create.call_args.kwargs["dimensions"], 384)
 
-        self.assertGreater(leave @ related, leave @ unrelated)
+    def test_chunks_are_retried_and_questions_are_not(self):
+        embedding.embed(["1"], KEY)
+        chunk_options = self.made.call_args.kwargs
+        embedding.embed_question("1", KEY)
+        question_options = self.made.call_args.kwargs
 
-    def test_passes_the_batch_settings_to_the_model(self):
-        with patch.object(embedding, "load_model") as load_model:
-            embedding.embed(["a"])
+        self.assertEqual((chunk_options["max_retries"], chunk_options["timeout"]), (5, 60))
+        self.assertEqual((question_options["max_retries"], question_options["timeout"]), (0, 10))
+        self.assertEqual(chunk_options["api_key"], "sk-test-key")
 
-        options = load_model.return_value.encode.call_args.kwargs
-        self.assertEqual(options["batch_size"], 32)
-        self.assertTrue(options["normalize_embeddings"])
+    def test_failures_become_ai_errors_without_the_message(self):
+        response = httpx.Response(429, request=httpx.Request("POST", "https://llm.test"))
+        busy = openai.RateLimitError("slow down", response=response, body=None)
+        for failure, expected in ((busy, AIBusy), (RuntimeError("private text"), AIError)):
+            self.create.side_effect = failure
+            with self.assertLogs("rag") as logs, self.assertRaises(expected):
+                embedding.embed(["1"], KEY)
+            self.assertNotIn("private text", "".join(logs.output))
 
-    def test_loads_the_model_once(self):
-        self.assertIs(embedding.load_model(), embedding.load_model())
+    def test_a_missing_vector_is_an_error(self):
+        self.create.side_effect = lambda **options: SimpleNamespace(data=[])
 
-    def test_no_texts_gives_no_vectors(self):
-        self.assertEqual(embedding.embed([]).shape, (0, embedding.DIMENSIONS))
+        with self.assertLogs("rag"), self.assertRaises(AIError):
+            embedding.embed(["1"], KEY)
+
+    def test_no_texts_makes_no_call(self):
+        self.assertEqual(embedding.embed([], KEY).shape, (0, embedding.DIMENSIONS))
+        self.made.assert_not_called()
 
 
 if __name__ == "__main__":

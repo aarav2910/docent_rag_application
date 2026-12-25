@@ -7,7 +7,6 @@ import logging
 import time
 import traceback
 import uuid
-from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -20,7 +19,6 @@ from api.config import Settings, get_settings
 from api.errors import ApiError, ai_error, error_response
 from api.files import too_large
 from api.limits import questions
-from rag.embedding import load_model
 from rag.llm import AIError
 from api.routes import chat, documents, sessions
 from api.schemas import Health, Limits, Me, Usage
@@ -30,15 +28,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("api")
 
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    load_model()  # once, so the first question does not wait for it
-    yield
-
-
-app = FastAPI(title="Documents API", lifespan=lifespan)
+app = FastAPI(title="Documents API")
 app.include_router(sessions.router)
 app.include_router(documents.router)
 app.include_router(chat.router)

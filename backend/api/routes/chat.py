@@ -60,7 +60,9 @@ def chat(
     settings: Settings = Depends(get_settings),
 ) -> Message:
     llm = start_question(session_id, body, user, settings)
-    answer, sources = answer_question(user.client, llm, str(session_id), body.question)
+    answer, sources = answer_question(
+        user.client, llm, settings.openai_api_key, str(session_id), body.question
+    )
     return save_message(user, session_id, body.question, answer, sources)
 
 
@@ -78,7 +80,9 @@ def chat_stream(
     """Like `chat`, but sends the answer as it is written, one JSON object a line."""
     llm = start_question(session_id, body, user, settings)
     # Done before the response starts, so a failure here is an ordinary error
-    messages, chunks = prepare(user.client, llm, str(session_id), body.question)
+    messages, chunks = prepare(
+        user.client, llm, settings.openai_api_key, str(session_id), body.question
+    )
 
     def lines():
         try:

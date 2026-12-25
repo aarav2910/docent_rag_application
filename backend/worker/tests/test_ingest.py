@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
+from pydantic import SecretStr
 
 from worker import db
 from worker import ingest
@@ -21,10 +22,11 @@ class IngestTest(LocalDatabaseTest):
         super().setUp()
         self.files = {}  # document id -> bytes, or the error the download raises
         self.folders = []
-        fake_embed = lambda texts: np.full((len(texts), 384), 0.5, dtype=np.float32)
+        fake_embed = lambda texts, key: np.full((len(texts), 384), 0.5, dtype=np.float32)
         for patcher in (
             patch.object(storage, "download_document", self.download),
             patch.object(ingest, "embed", fake_embed),
+            patch.object(db, "openai_api_key", return_value=SecretStr("sk-test-key")),
             patch.object(ingest, "POLL_SECONDS", 0),
         ):
             patcher.start()
@@ -59,6 +61,7 @@ class IngestTest(LocalDatabaseTest):
 
         self.assertEqual(self.row(document)[0], "ready")
         self.assertEqual(self.chunk_count(), 1)
+        self.assertEqual(self.row(document)[5], "text-embedding-3-small")
         self.assertRegex(lines[0], r"^notes\.txt \| 1 chunks \| [\d.]+s \| ready$")
         self.assertFalse(self.folders[0].exists())
 
@@ -116,7 +119,7 @@ class IngestTest(LocalDatabaseTest):
     def test_a_document_deleted_during_processing_is_skipped(self):
         self.upload("a.txt", b"Some text.")
         with patch.object(ingest, "embed") as embed:
-            def delete_then_embed(texts):
+            def delete_then_embed(texts, key):
                 self.run_sql("delete from documents")
                 return np.full((len(texts), 384), 0.5, dtype=np.float32)
 

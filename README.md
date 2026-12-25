@@ -26,13 +26,18 @@ VITE_API_URL=http://localhost:8000
 SUPABASE_URL=https://<project>.supabase.co
 SUPABASE_SECRET_KEY=sb_secret_...
 DATABASE_URL=postgresql://...   # Connect > Session pooler, port 5432
+OPENAI_API_KEY=sk-...           # copy backend/worker/.env.example
 
 # backend/api/.env (copy backend/api/.env.example)
 SUPABASE_URL=https://<project>.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ALLOWED_ORIGIN=http://localhost:5173
 LLM_API_KEY=...
+OPENAI_API_KEY=sk-...
 ```
+
+`OPENAI_API_KEY` is the app's own key and pays for embeddings. Put it in both
+`backend` files. A key that a user adds in the website is used for chat only.
 
 The secret key and the database URL ignore all access rules. Keep them out of
 `web/`, out of any variable starting with `VITE_`, out of logs and out of Git.
@@ -86,7 +91,7 @@ worker/.venv/bin/python -m rag.doc_parsing <file> # save a parsed local file to 
 worker/.venv/bin/python -m worker.storage         # download waiting files
 ```
 
-The first run downloads the models. Ctrl+C finishes the current document, then
+The first run downloads the parsing models and the tokenizer. Ctrl+C finishes the current document, then
 stops. Run only one worker per computer: at startup it deletes the temporary
 downloads a killed worker left behind.
 
@@ -117,6 +122,13 @@ the secret key or `DATABASE_URL`.
    `delta`, then `done` or `error`). The answer is saved only when complete.
    `/chat` still returns it in one piece.
 
+## Embeddings
+
+Chunks and questions are embedded with OpenAI's `text-embedding-3-small` at 384
+dimensions, so **document text and questions are sent to OpenAI**. Vectors from
+different models cannot be compared: after changing the model, delete documents
+and upload them again (`documents.embedding_model` records which one was used).
+
 ## Tests
 
 ```sh
@@ -128,6 +140,7 @@ worker/.venv/bin/python -m unittest discover -s worker -t .
 ```
 
 The database tests use a temporary local Postgres, not the Supabase project.
+OpenAI is faked, so no test makes a paid call.
 
 ## Before opening the site to the public
 

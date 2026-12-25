@@ -21,7 +21,7 @@ def clock(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_models(monkeypatch):
-    monkeypatch.setattr(answer, "embed_question", lambda text: [0.0] * 384)
+    monkeypatch.setattr(answer, "embed_question", lambda text, key: [0.0] * 384)
 
 
 def session_for(project, user="user-a"):

@@ -4,4 +4,3 @@ pydantic-settings
 supabase
 python-multipart
 openai
-sentence-transformers

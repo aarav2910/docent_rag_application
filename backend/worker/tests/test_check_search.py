@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 import numpy as np
+from pydantic import SecretStr
 
 from worker import check_search
 from worker import db
@@ -25,9 +26,11 @@ class SearchTest(LocalDatabaseTest):
         return document
 
     def search(self, document):
-        with patch.object(check_search, "embed_question", return_value=list(direction(1))) as embed:
+        key = SecretStr("sk-test-key")
+        fake = patch.object(check_search, "embed_question", return_value=list(direction(1)))
+        with fake as embed, patch.object(db, "openai_api_key", return_value=key):
             results = check_search.search(document, "Sick days?")
-        embed.assert_called_once_with("Sick days?")
+        embed.assert_called_once_with("Sick days?", key)
         return results
 
     def test_returns_the_five_closest_chunks_of_that_document_only(self):

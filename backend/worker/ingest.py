@@ -20,9 +20,9 @@ from pypdfium2 import PdfiumError
 
 from worker import db
 from worker import storage
-from rag.chunking import EMBEDDING_MODEL, NoTextError, chunk_document
+from rag.chunking import NoTextError, chunk_document
 from rag.doc_parsing import parse_document
-from rag.embedding import embed, load_model
+from rag.embedding import EMBEDDING_MODEL, embed
 
 POLL_SECONDS = 5
 TEMP_PREFIX = "rag-ingest-"
@@ -81,7 +81,7 @@ def process(doc: dict) -> tuple[int, str]:
             path = storage.download_document({**doc, **ids}, Path(folder))
             chunks = extract_chunks(path)
         add_file_name(chunks, doc["file_name"])
-        vectors = embed([chunk.embed_text for chunk in chunks])
+        vectors = embed([chunk.embed_text for chunk in chunks], db.openai_api_key())
         if not db.save(doc, chunks, vectors, EMBEDDING_MODEL):
             return 0, "skipped (deleted or taken over)"
         return len(chunks), "ready"
@@ -169,12 +169,12 @@ def main() -> int:
 
     try:  # fail now, not on the first document, if the settings are missing
         db.database_url()
+        db.openai_api_key()
         storage.get_client()
     except RuntimeError as error:
         print(error, file=sys.stderr)
         return 1
     remove_leftovers()
-    load_model()
 
     stop = threading.Event()
 

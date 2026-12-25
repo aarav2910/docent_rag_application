@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_model: str = "openai/gpt-oss-20b"
     llm_api_key: SecretStr
+    openai_api_key: SecretStr  # for embeddings only
 
     max_documents: int = 30
     max_file_mb: int = 20

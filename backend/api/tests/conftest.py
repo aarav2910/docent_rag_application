@@ -9,6 +9,7 @@ os.environ["SUPABASE_URL"] = "https://test.supabase.co"
 os.environ["SUPABASE_PUBLISHABLE_KEY"] = "sb_publishable_test"
 os.environ["ALLOWED_ORIGIN"] = "http://localhost:5173"
 os.environ["LLM_API_KEY"] = "test-llm-key"
+os.environ["OPENAI_API_KEY"] = "test-openai-key"
 
 import pytest
 from fastapi.testclient import TestClient
@@ -30,8 +31,8 @@ def fresh_limits():
 
 @pytest.fixture(autouse=True)
 def no_llm(monkeypatch):
-    """A test that does not fake the LLM must not reach the real one."""
-    refuse = MagicMock(side_effect=RuntimeError("no LLM in tests"))
+    """A test that does not fake the LLM or the embeddings must not reach the real ones."""
+    refuse = MagicMock(side_effect=RuntimeError("no OpenAI client in tests"))
     monkeypatch.setattr(llm.openai, "OpenAI", refuse)
 
 

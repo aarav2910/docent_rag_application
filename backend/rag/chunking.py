@@ -18,8 +18,8 @@ from docling_core.transforms.serializer.markdown import MarkdownTableSerializer
 from docling_core.types.doc import DoclingDocument
 from transformers import AutoTokenizer
 
-from rag.embedding import EMBEDDING_MODEL
-
+# Only used to count tokens, so that chunks stay a good size for search
+TOKENIZER_MODEL = "BAAI/bge-small-en-v1.5"
 MAX_TOKENS = 400
 
 
@@ -49,7 +49,7 @@ class MarkdownTables(ChunkingSerializerProvider):
 @lru_cache(maxsize=1)
 def _chunker() -> HybridChunker:
     tokenizer = HuggingFaceTokenizer(
-        tokenizer=AutoTokenizer.from_pretrained(EMBEDDING_MODEL),
+        tokenizer=AutoTokenizer.from_pretrained(TOKENIZER_MODEL),
         max_tokens=MAX_TOKENS,
     )
     return HybridChunker(

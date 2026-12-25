@@ -37,7 +37,7 @@ def model(monkeypatch):
     client = MagicMock()
     client.chat.completions.create.side_effect = create
     monkeypatch.setattr(llm.openai, "OpenAI", lambda **options: client)
-    monkeypatch.setattr(answer, "embed_question", lambda text: [0.0] * 384)
+    monkeypatch.setattr(answer, "embed_question", lambda text, key: [0.0] * 384)
     return fake
 
 

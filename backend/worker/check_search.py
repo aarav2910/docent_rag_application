@@ -15,13 +15,14 @@ from psycopg.rows import dict_row
 
 from worker import db
 from rag.embedding import embed_question
+from rag.llm import AIError
 
 RESULTS = 5
 
 
 def search(document_id: UUID, question: str) -> list[dict]:
     """The chunks of one document closest to the question, best first."""
-    vector = np.array(embed_question(question), dtype=np.float32)
+    vector = np.array(embed_question(question, db.openai_api_key()), dtype=np.float32)
     with db.connect() as conn:
         register_vector(conn)
         # Picking the document's chunks first gives an exact search. Going through
@@ -69,6 +70,9 @@ def main() -> int:
         results = search(args.document, args.question)
     except RuntimeError as error:
         print(error, file=sys.stderr)
+        return 1
+    except AIError:  # the reason is already logged
+        print("Could not embed the question.", file=sys.stderr)
         return 1
     if not results:
         print("This document has no chunks. Check its id and that it is ready.")

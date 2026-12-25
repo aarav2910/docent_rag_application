@@ -8,4 +8,5 @@ backend/worker/downloads/
 .DS_Store
 backend/rag/parsed/
 !backend/api/.env.example
+!backend/worker/.env.example
 .pytest_cache/
