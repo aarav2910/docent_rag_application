@@ -18,6 +18,7 @@ from api import auth
 from api import limits
 from api.main import app
 from api.tests.fake_supabase import FakeSupabase
+from rag import llm
 
 USERS = {"token-a": ("user-a", "a@example.com", 3), "token-b": ("user-b", "b@example.com", 0)}
 
@@ -25,6 +26,13 @@ USERS = {"token-a": ("user-a", "a@example.com", 3), "token-b": ("user-b", "b@exa
 @pytest.fixture(autouse=True)
 def fresh_limits():
     limits.reset()
+
+
+@pytest.fixture(autouse=True)
+def no_llm(monkeypatch):
+    """A test that does not fake the LLM must not reach the real one."""
+    refuse = MagicMock(side_effect=RuntimeError("no LLM in tests"))
+    monkeypatch.setattr(llm.openai, "OpenAI", refuse)
 
 
 @pytest.fixture

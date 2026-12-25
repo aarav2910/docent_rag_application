@@ -26,6 +26,7 @@ from rag.embedding import embed, load_model
 
 POLL_SECONDS = 5
 TEMP_PREFIX = "rag-ingest-"
+NAME_CHARS = 100
 log = logging.getLogger("ingest")
 
 
@@ -51,6 +52,15 @@ def extract_chunks(path: Path) -> list:
         raise BadFile("This file is damaged, password-protected or unsupported.") from error
 
 
+def add_file_name(chunks: list, file_name: str) -> None:
+    """Put the document's name above each chunk's search text, so that a search
+    can tell which document it is from. `text`, shown as the source, is unchanged."""
+    # The extension goes, and so does any line break inside the name
+    name = " ".join(file_name.rsplit(".", 1)[0].split())[:NAME_CHARS]
+    for chunk in chunks:
+        chunk.embed_text = f"{name}\n{chunk.embed_text}"
+
+
 def remove_leftovers() -> None:
     """Delete downloads left behind by a worker that was killed.
 
@@ -70,6 +80,7 @@ def process(doc: dict) -> tuple[int, str]:
             ids = {"id": str(doc["id"]), "owner_id": str(doc["owner_id"])}
             path = storage.download_document({**doc, **ids}, Path(folder))
             chunks = extract_chunks(path)
+        add_file_name(chunks, doc["file_name"])
         vectors = embed([chunk.embed_text for chunk in chunks])
         if not db.save(doc, chunks, vectors, EMBEDDING_MODEL):
             return 0, "skipped (deleted or taken over)"

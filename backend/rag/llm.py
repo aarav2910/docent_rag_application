@@ -1,6 +1,8 @@
 """Call the LLM through its OpenAI-compatible API."""
 
 import logging
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -74,22 +76,31 @@ def options(settings: LLMSettings) -> dict:
     return {"max_completion_tokens": OWN_MAX_TOKENS}
 
 
-def ask_llm(settings: LLMSettings, messages: list[dict]) -> str:
+def request_completion(
+    settings: LLMSettings, messages: list[dict], timeout: float | None = None, **extra
+):
+    own = isinstance(settings, OwnModel)
+    # No automatic retries, so the timeout is the longest a user waits
+    client = openai.OpenAI(
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key.get_secret_value(),
+        timeout=timeout or (OWN_TIMEOUT_SECONDS if own else TIMEOUT_SECONDS),
+        max_retries=0,
+    )
+    return client.chat.completions.create(
+        model=settings.llm_model,
+        messages=messages,
+        **options(settings),
+        **extra,
+    )
+
+
+@contextmanager
+def llm_errors(settings: LLMSettings):
+    """Turns whatever goes wrong in a call into an AIError."""
     own = isinstance(settings, OwnModel)
     try:
-        # No automatic retries, so the timeout is the longest a user waits
-        client = openai.OpenAI(
-            base_url=settings.llm_base_url,
-            api_key=settings.llm_api_key.get_secret_value(),
-            timeout=OWN_TIMEOUT_SECONDS if own else TIMEOUT_SECONDS,
-            max_retries=0,
-        )
-        response = client.chat.completions.create(
-            model=settings.llm_model,
-            messages=messages,
-            **options(settings),
-        )
-        answer = (response.choices[0].message.content or "").strip()
+        yield
     except Exception as error:
         if isinstance(error, openai.RateLimitError) and not own:
             raise AIBusy() from error
@@ -98,7 +109,33 @@ def ask_llm(settings: LLMSettings, messages: list[dict]) -> str:
         if own:
             raise OwnKeyError(own_key_message(error)) from error
         raise AIError() from error
+
+
+def empty_answer() -> AIError:
+    log.error("LLM call failed: empty answer")
+    return AIError()
+
+
+def ask_llm(settings: LLMSettings, messages: list[dict], timeout: float | None = None) -> str:
+    with llm_errors(settings):
+        response = request_completion(settings, messages, timeout)
+        answer = (response.choices[0].message.content or "").strip()
     if not answer:
-        log.error("LLM call failed: empty answer")
-        raise AIError()
+        raise empty_answer()
     return answer
+
+
+def stream_llm(settings: LLMSettings, messages: list[dict]) -> Iterator[str]:
+    """The answer in pieces, as the model writes it. Raises AIError at any point,
+    including at the end of an answer that turned out empty."""
+    empty = True
+    with llm_errors(settings):
+        with closing(request_completion(settings, messages, stream=True)) as stream:
+            for chunk in stream:
+                # Some providers also send pieces with no choice or no text
+                text = chunk.choices[0].delta.content if chunk.choices else None
+                if text:
+                    empty = empty and not text.strip()
+                    yield text
+    if empty:
+        raise empty_answer()

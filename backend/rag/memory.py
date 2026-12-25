@@ -2,9 +2,11 @@
 
 from supabase import Client
 
-from rag.prompt import remove_citations
+from rag.llm import AIError, LLMSettings, ask_llm
+from rag.prompt import remove_citations, rewrite_messages
 
 EXCHANGES = 5
+REWRITE_TIMEOUT_SECONDS = 10
 
 
 def load_memory(client: Client, session_id: str) -> list[dict]:
@@ -24,6 +26,14 @@ def load_memory(client: Client, session_id: str) -> list[dict]:
     ]
 
 
-def search_text(memory: list[dict], question: str) -> str:
-    """Include the previous question, so "What about interns?" finds its topic."""
-    return f"{memory[-1]['question']} {question}" if memory else question
+def search_text(settings: LLMSettings, memory: list[dict], question: str) -> str:
+    """What to search for. A follow-up such as "What about interns?" is rewritten
+    by the LLM to make sense alone."""
+    if not memory:
+        return question
+    try:
+        messages = rewrite_messages(memory, question)
+        return ask_llm(settings, messages, timeout=REWRITE_TIMEOUT_SECONDS)
+    except AIError:  # also raised for an empty reply. The answer must not fail here.
+        # The previous question is the next best clue to the topic
+        return f"{memory[-1]['question']} {question}"

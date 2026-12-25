@@ -10,9 +10,18 @@ import {
   type Source,
 } from './chat'
 
-const fake = vi.hoisted(() => ({ request: vi.fn() }))
+const fake = vi.hoisted(() => ({ request: vi.fn(), requestLines: vi.fn() }))
 
-vi.mock('./api', () => ({ request: fake.request }))
+vi.mock('./api', async (original) => ({
+  ...(await original<typeof import('./api')>()),
+  request: fake.request,
+  requestLines: fake.requestLines,
+}))
+vi.mock('./supabase', () => ({ supabase: {} }))
+
+async function* lines(...events: object[]) {
+  yield* events
+}
 
 const message = (id: string | null, minute: number): Message => ({
   id,
@@ -22,17 +31,52 @@ const message = (id: string | null, minute: number): Message => ({
   created_at: `2026-01-01T10:${String(minute).padStart(2, '0')}:00+00:00`,
 })
 
-beforeEach(() => fake.request.mockReset())
+beforeEach(() => {
+  fake.request.mockReset()
+  fake.requestLines.mockReset()
+})
 
 describe('chat', () => {
-  it('asks a question and loads history through the API', async () => {
-    await askQuestion('s1', 'How many days?')
+  it('loads history through the API', async () => {
     await loadHistory('s1', 50)
 
-    expect(fake.request.mock.calls).toEqual([
-      ['POST', '/api/sessions/s1/chat', { question: 'How many days?' }],
-      ['GET', '/api/sessions/s1/messages?limit=50&offset=50'],
-    ])
+    expect(fake.request).toHaveBeenCalledWith('GET', '/api/sessions/s1/messages?limit=50&offset=50')
+  })
+
+  it('passes on each piece of an answer and returns the finished one', async () => {
+    const done = message('a', 1)
+    fake.requestLines.mockReturnValue(
+      lines(
+        { type: 'delta', text: 'Ten ' },
+        { type: 'delta', text: 'days' },
+        { type: 'done', message: done },
+      ),
+    )
+    const pieces: string[] = []
+
+    const answered = await askQuestion('s1', 'How many days?', undefined, (t) => pieces.push(t))
+
+    expect(answered).toEqual(done)
+    expect(pieces).toEqual(['Ten ', 'days'])
+    expect(fake.requestLines).toHaveBeenCalledWith('/api/sessions/s1/chat/stream', {
+      question: 'How many days?',
+    })
+  })
+
+  it('throws the error a stream ends with', async () => {
+    const error = { type: 'error', code: 'AI_BUSY', message: 'Busy.' }
+    fake.requestLines.mockReturnValue(lines({ type: 'delta', text: 'Ten ' }, error))
+
+    await expect(askQuestion('s1', 'Days?', undefined, () => {})).rejects.toMatchObject({
+      code: 'AI_BUSY',
+      message: 'Busy.',
+    })
+  })
+
+  it('treats a stream that just stops as a failure', async () => {
+    fake.requestLines.mockReturnValue(lines({ type: 'delta', text: 'Ten ' }))
+
+    await expect(askQuestion('s1', 'Days?', undefined, () => {})).rejects.toThrow('cut off')
   })
 
   it('shows history oldest first', () => {

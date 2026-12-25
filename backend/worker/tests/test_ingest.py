@@ -62,6 +62,22 @@ class IngestTest(LocalDatabaseTest):
         self.assertRegex(lines[0], r"^notes\.txt \| 1 chunks \| [\d.]+s \| ready$")
         self.assertFalse(self.folders[0].exists())
 
+    def test_the_file_name_is_searched_but_not_shown(self):
+        self.upload("Staff handbook v2.1.txt", b"Sick leave is ten days.")
+        self.upload("x" * 150 + ".txt", b"Other text.")
+
+        self.run_once()
+
+        rows = dict(self.run_sql("select text, embed_text from chunks"))
+        self.assertEqual(
+            rows["Sick leave is ten days."], "Staff handbook v2.1\nSick leave is ten days."
+        )
+        self.assertEqual(rows["Other text."], "x" * 100 + "\nOther text.")
+        found = self.run_sql(
+            "select text from chunks where search @@ to_tsquery('english', 'handbook')"
+        )
+        self.assertEqual(found, [("Sick leave is ten days.",)])
+
     def test_bad_files_fail_at_once_with_a_clear_message(self):
         cases = {
             self.upload("empty.txt", b""): "This file is empty.",

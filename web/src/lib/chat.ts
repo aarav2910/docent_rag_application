@@ -1,4 +1,4 @@
-import { request } from './api'
+import { ApiError, request, requestLines } from './api'
 import type { ModelChoice } from './models'
 
 export type Source = {
@@ -22,13 +22,28 @@ export type Message = {
 export const MAX_QUESTION = 1000
 export const PAGE_SIZE = 50
 
-/** Without `model`, the app's free model answers. */
-export function askQuestion(
+type Event =
+  | { type: 'delta'; text: string }
+  | { type: 'done'; message: Message }
+  | { type: 'error'; code: string; message: string }
+
+/**
+ * Asks a question. `onText` gets each new piece of the answer as it is written,
+ * and the finished message is returned. Without `model`, the free model answers.
+ */
+export async function askQuestion(
   sessionId: string,
   question: string,
-  model?: ModelChoice,
+  model: ModelChoice | undefined,
+  onText: (text: string) => void,
 ): Promise<Message> {
-  return request('POST', `/api/sessions/${sessionId}/chat`, { question, ...(model && { model }) })
+  const path = `/api/sessions/${sessionId}/chat/stream`
+  for await (const event of requestLines<Event>(path, { question, ...(model && { model }) })) {
+    if (event.type === 'done') return event.message
+    if (event.type === 'error') throw new ApiError(event.code, event.message)
+    onText(event.text)
+  }
+  throw new ApiError('INTERNAL_ERROR', 'The answer was cut off. Please try again.')
 }
 
 /** Newest first. `offset` is how many of the newest messages to skip. */

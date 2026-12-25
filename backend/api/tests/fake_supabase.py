@@ -11,7 +11,7 @@ class FakeSupabase:
 
     def __init__(self):
         self.tables = {"sessions": [], "documents": [], "messages": []}
-        self.matches = {}  # session id -> what match_chunks returns
+        self.matches = {}  # session id -> what hybrid_search returns
         self.searches = []
         self.files = set()
         self.calls = []  # ("remove", paths) and ("delete", table), in order
@@ -35,8 +35,8 @@ class FakeSupabase:
         client = SimpleNamespace(table=lambda name: Query(self, user_id, name))
 
         def requeue(name, params):
-            """Does what the functions in api.sql and search.sql do."""
-            if name == "match_chunks":
+            """Does what the functions in api.sql and hybrid_search.sql do."""
+            if name == "hybrid_search":
                 self.searches.append(params)
                 session = params["p_session_id"]
                 owned = any(

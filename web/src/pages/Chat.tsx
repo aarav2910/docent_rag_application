@@ -43,6 +43,8 @@ export default function Chat({ sessionId, active, model, onShowDocuments }: Prop
   // The question being answered, shown as a bubble until its answer arrives.
   const [pending, setPending] = useState<string | null>(null)
   const waiting = pending !== null
+  // The answer to it, as far as it has been written.
+  const [partial, setPartial] = useState('')
   const [error, setError] = useState('')
   const [noDocuments, setNoDocuments] = useState(false)
   const [usage, setUsage] = useState<Usage | null>(null)
@@ -101,7 +103,7 @@ export default function Chat({ sessionId, active, model, onShowDocuments }: Prop
 
   useEffect(() => {
     if (active) end.current?.scrollIntoView({ block: 'end' })
-  }, [newest, waiting, active])
+  }, [newest, waiting, partial, active])
 
   // Says so if nothing can be searched yet, and checks again while that may change.
   useEffect(() => {
@@ -149,7 +151,9 @@ export default function Chat({ sessionId, active, model, onShowDocuments }: Prop
     setQuestion('')
     setError('')
     try {
-      const message = await askQuestion(sessionId, text, model)
+      const message = await askQuestion(sessionId, text, model, (piece) =>
+        setPartial((shown) => shown + piece),
+      )
       setMessages((shown) => mergeMessages(shown, [message]))
       if (message.id !== null) setTotal((n) => n + 1)
     } catch (e) {
@@ -157,6 +161,7 @@ export default function Chat({ sessionId, active, model, onShowDocuments }: Prop
       setQuestion(question) // back in the box, to try again
     } finally {
       setPending(null)
+      setPartial('')
       setAskCount((n) => n + 1)
     }
   }
@@ -206,9 +211,16 @@ export default function Chat({ sessionId, active, model, onShowDocuments }: Prop
           {waiting && (
             <li>
               <p className="question">{pending}</p>
-              <p className="muted reply" role="status">
-                Searching your documents...
-              </p>
+              {partial ? (
+                // Hidden from screen readers, which hear the finished answer instead.
+                <div className="reply" aria-hidden="true">
+                  <p className="answer-text">{partial}</p>
+                </div>
+              ) : (
+                <p className="muted reply" role="status">
+                  Searching your documents...
+                </p>
+              )}
             </li>
           )}
         </ol>

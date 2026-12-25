@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { request } from './api'
+import { request, requestLines } from './api'
 
 const fake = vi.hoisted(() => ({ getSession: vi.fn(), signOut: vi.fn(), fetch: vi.fn() }))
 
@@ -88,5 +88,43 @@ describe('request', () => {
     await expect(request('GET', '/api/me')).rejects.toMatchObject({
       message: 'Cannot reach the server.',
     })
+  })
+})
+
+const streamed = (...pieces: string[]) =>
+  new Response(
+    new ReadableStream({
+      start(controller) {
+        for (const piece of pieces) controller.enqueue(new TextEncoder().encode(piece))
+        controller.close()
+      },
+    }),
+  )
+
+async function collect() {
+  const lines: unknown[] = []
+  for await (const line of requestLines('/api/x', { a: 1 })) lines.push(line)
+  return lines
+}
+
+describe('requestLines', () => {
+  it('parses only complete lines, however the pieces arrive', async () => {
+    fake.fetch.mockResolvedValue(streamed('{"n":', '1}\n{"n":2}\n{"n"', ':3}\n'))
+
+    await expect(collect()).resolves.toEqual([{ n: 1 }, { n: 2 }, { n: 3 }])
+  })
+
+  it('reports an error before the stream as request does', async () => {
+    const error = { code: 'RATE_LIMITED', message: 'Please wait a minute.' }
+    fake.fetch.mockResolvedValue(reply(429, { error }))
+
+    await expect(collect()).rejects.toMatchObject(error)
+  })
+
+  it('signs this browser out on 401', async () => {
+    fake.fetch.mockResolvedValue(reply(401))
+
+    await expect(collect()).rejects.toMatchObject({ code: 'NOT_SIGNED_IN' })
+    expect(fake.signOut).toHaveBeenCalled()
   })
 })

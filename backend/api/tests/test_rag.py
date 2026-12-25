@@ -6,8 +6,8 @@ import httpx
 import openai
 import pytest
 
-from rag import answer, embedding, llm
-from rag.prompt import SYSTEM_PROMPT, build_messages, cite
+from rag import answer, embedding, llm, memory
+from rag.prompt import REWRITE_PROMPT, SYSTEM_PROMPT, build_messages, cite
 from api import limits
 from api.tests.conftest import signed_in
 
@@ -24,19 +24,28 @@ def chunk(n=1, **changes):
 
 @pytest.fixture
 def model(monkeypatch):
-    """Records what was embedded and what the LLM was sent."""
-    fake = SimpleNamespace(embedded=[], sent=[], answer="Ten days [1].")
+    """Records what was embedded and what the LLM was sent. `rewrite` is the reply
+    to a rewrite call, or an error."""
+    fake = SimpleNamespace(
+        embedded=[], sent=[], rewrites=[], answer="Ten days [1].", rewrite="Rewritten?"
+    )
 
     def embed(text):
         fake.embedded.append(text)
         return [0.0] * 384
 
-    def ask(settings, messages):
-        fake.sent.append(messages)
-        return fake.answer
+    def ask(settings, messages, timeout=None):
+        if messages[0]["content"] != REWRITE_PROMPT:
+            fake.sent.append(messages)
+            return fake.answer
+        fake.rewrites.append((messages[-1]["content"], timeout))
+        if isinstance(fake.rewrite, Exception):
+            raise fake.rewrite
+        return fake.rewrite
 
     monkeypatch.setattr(answer, "embed_question", embed)
     monkeypatch.setattr(answer, "ask_llm", ask)
+    monkeypatch.setattr(memory, "ask_llm", ask)
     return fake
 
 
@@ -72,7 +81,20 @@ def test_answer_is_returned_with_its_source_and_saved(project, web, session, mod
         }
     ]
     assert project.tables["messages"][0]["id"] == body["id"]
-    assert project.searches[0]["p_match_count"] == 5
+    assert project.searches[0]["p_match_count"] == 30
+
+
+def test_only_the_first_5_rows_reach_the_llm(project, web, session, model):
+    project.matches[session["id"]] = [chunk(n) for n in range(1, 8)]
+    model.answer = "Yes [5][6]."
+
+    body = ask(web, session, "Code X-42?").json()
+
+    sent = model.sent[0][-1]["content"]
+    assert "Chunk 5 text." in sent and "Chunk 6 text." not in sent
+    assert [source["number"] for source in body["sources"]] == [5]
+    # The words are searched as typed; only the embedding gets the prefix
+    assert project.searches[0]["p_query_text"] == "Code X-42?"
 
 
 def test_only_the_last_5_exchanges_of_this_session_oldest_first(project, web, session, model):
@@ -90,15 +112,42 @@ def test_only_the_last_5_exchanges_of_this_session_oldest_first(project, web, se
     assert len(messages) == 12
 
 
-def test_a_follow_up_is_searched_with_the_previous_question(project, web, session, model):
-    ask(web, session, "How many sick days do employees get?")
-    ask(web, session, "What about interns?")
+def test_a_follow_up_is_rewritten_for_the_search_only(project, web, session, model):
+    model.rewrite = "How many sick days do interns get?"
 
-    assert model.embedded == [
-        "How many sick days do employees get?",
-        "How many sick days do employees get? What about interns?",
+    ask(web, session, "Explain sick leave")
+    response = ask(web, session, "What about interns?")
+
+    assert model.rewrites == [
+        ("Earlier questions:\n- Explain sick leave\n\nNew question: What about interns?", 10)
     ]
+    assert model.embedded == ["Explain sick leave", model.rewrite]
+    assert [search["p_query_text"] for search in project.searches] == model.embedded
+    # The answer and the history keep the user's own words
     assert model.sent[1][-1]["content"].endswith("Question: What about interns?")
+    assert response.json()["question"] == "What about interns?"
+    assert project.tables["messages"][1]["question"] == "What about interns?"
+    assert limits.questions.total("user-a") == 2
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [lambda: rate_limited(), lambda: RuntimeError("private prompt"), lambda: reply(""), lambda: reply(None)],
+)
+def test_a_failed_rewrite_searches_with_the_previous_question(
+    project, web, session, monkeypatch, outcome
+):
+    remember(project, session, 1)
+    client, embedded = MagicMock(), []
+    outcome = outcome()
+    client.chat.completions.create.side_effect = [outcome, reply("Ten [1].")]
+    monkeypatch.setattr(llm.openai, "OpenAI", lambda **options: client)
+    monkeypatch.setattr(answer, "embed_question", lambda text: embedded.append(text) or [0.0] * 384)
+
+    response = ask(web, session, "What about interns?")
+
+    assert response.status_code == 200 and response.json()["answer"] == "Ten [1]."
+    assert embedded == ["Q1 What about interns?"]
 
 
 def test_with_no_chunks_the_llm_is_not_called(project, web, session, model):

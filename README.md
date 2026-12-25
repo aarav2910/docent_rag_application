@@ -9,8 +9,8 @@ A document's status goes `uploaded` → `processing` → `ready` or `failed`.
 ## Setup
 
 1. In the Supabase SQL Editor, run `supabase/setup.sql` once, then
-   `supabase/ingestion.sql`, `api.sql` and
-   `search.sql` once each.
+   `supabase/ingestion.sql`, `api.sql`,
+   `search.sql` and `hybrid_search.sql` once each.
 2. For local testing, turn off **Confirm email** under Authentication, Sign In /
    Providers. To keep it on, set the Site URL to `http://localhost:5173` under
    Authentication, URL Configuration.
@@ -103,6 +103,19 @@ or logged by the API, and these questions do not count toward the free ones. Eac
 documents and, counted in memory, send 20 uploads and 5 questions a minute and
 30 questions in 24 hours. For Supabase it takes the publishable key only, never
 the secret key or `DATABASE_URL`.
+
+## How a question is answered
+
+1. A follow-up such as "What about interns?" is first rewritten by the LLM so
+   that it makes sense alone. If that fails, it is searched together with the
+   previous question.
+2. The session's chunks are searched by meaning and by words, the two lists are
+   merged, and the best 5 go to the LLM. Each chunk's search text starts with its
+   file name. Documents processed before that was added need uploading again.
+3. The website shows the answer as it is written, through
+   `POST /api/sessions/{session_id}/chat/stream` (one JSON object per line:
+   `delta`, then `done` or `error`). The answer is saved only when complete.
+   `/chat` still returns it in one piece.
 
 ## Tests
 
