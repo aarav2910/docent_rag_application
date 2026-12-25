@@ -267,3 +267,27 @@ mark { background: var(--highlight); color: var(--on-highlight); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* Chat: the column sits in the middle of the space, and the question box floats in it. */
+.page:has(.chat-panel:not([hidden])) { max-width: none; }
+.chat-panel > * { width: 100%; max-width: 860px; justify-self: center; }
+.chat-main { max-width: none; }
+.reply { max-width: min(85%, 70ch); }
+.composer {
+  align-self: center;
+  width: min(720px, 100%);
+  bottom: 24px;
+  margin-bottom: 8px;
+  background: light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.07));
+  box-shadow: 0 24px 60px var(--lift), 0 4px 16px var(--lift);
+}
+.composer .ask textarea { background: transparent; box-shadow: none; }
+/* An empty chat has the box in the middle of the screen. */
+.chat-main:has(.messages:empty) { justify-content: center; }
+.chat-main:has(.messages:empty) > p { text-align: center; }
+.chat-main:has(.messages:empty) > .composer { margin-top: 0; }
+@media (max-width: 599px) {
+  .composer { bottom: 8px; }
+}
+/* Scrolling to the newest message goes to the very bottom, so the box covers nothing. */
+.chat-main > :last-child { scroll-margin-bottom: 64px; }
