@@ -1,17 +1,20 @@
-"""Limits per user, counted in memory.
+"""Limits per user.
 
-This is enough for one API process. The counts reset when it restarts.
+Questions and the daily caps are counted in the database (supabase/limits.sql).
+Only the pace of uploads is counted in memory, which a restart resets.
 """
 
 import threading
 import time
 from collections import defaultdict, deque
 
+from postgrest.exceptions import APIError
+from supabase import Client
+
 from api.config import Settings
 from api.errors import ApiError
 
 MINUTE = 60
-DAY = 24 * 60 * MINUTE  # the last 24 hours, not the calendar day
 
 
 class Counter:
@@ -48,9 +51,7 @@ class Counter:
             return len(self._recent(user_id, time.monotonic()))
 
 
-questions = Counter(window=DAY)
 uploads = Counter(window=MINUTE)
-own_questions = Counter(window=MINUTE)  # asked with the user's own key
 _upload_locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
 
 
@@ -58,24 +59,28 @@ def rate_limited(message: str) -> ApiError:
     return ApiError(429, "RATE_LIMITED", message)
 
 
-def count_question(user_id: str, settings: Settings) -> None:
-    reached = questions.add(
-        user_id,
-        [(settings.questions_per_minute, MINUTE), (settings.questions_per_day, DAY)],
-    )
-    if reached == DAY:
+def count_question(client: Client, settings: Settings, own_key: bool) -> None:
+    """Counted in the database (limits.sql), so a restart forgets nothing."""
+    reached = client.rpc(
+        "count_question",
+        {
+            "p_own": own_key,
+            "p_per_minute": settings.questions_per_minute,
+            "p_per_day": settings.questions_per_day,
+        },
+    ).execute().data
+    if reached == "day":
         raise rate_limited("You have used all your questions for today.")
-    if reached == MINUTE:
+    if reached == "minute":
         raise rate_limited("Too many questions. Please wait a minute.")
 
 
-def count_own_question(user_id: str, settings: Settings) -> None:
-    """These cost the app no AI credit, so only the pace is limited."""
-    if own_questions.add(user_id, [(settings.questions_per_minute, MINUTE)]):
-        raise rate_limited("Too many questions. Please wait a minute.")
+def questions_today(client: Client) -> int:
+    return client.rpc("questions_today", {}).execute().data
 
 
 def count_upload(user_id: str, settings: Settings) -> None:
+    """Only the pace. The daily caps are in limits.sql."""
     if uploads.add(user_id, [(settings.uploads_per_minute, MINUTE)]):
         raise rate_limited("Too many uploads. Please wait a minute.")
 
@@ -86,7 +91,19 @@ def upload_lock(user_id: str) -> threading.Lock:
     return _upload_locks[user_id]
 
 
+# What limits.sql raises, and what the user is told
+DATABASE_LIMITS = {
+    "DOCUMENT_LIMIT": "You can keep up to 30 documents.",
+    "UPLOAD_LIMIT": "You have uploaded too many documents today. Please try tomorrow.",
+    "REPROCESS_LIMIT": "You have processed documents again too often today. Please try tomorrow.",
+}
+
+
+def database_limit(error: APIError) -> ApiError | None:
+    """The answer for a refusal by the database, or None for any other error."""
+    message = DATABASE_LIMITS.get(error.message)
+    return ApiError(429, error.message, message) if message else None
+
+
 def reset() -> None:
-    questions.times.clear()
     uploads.times.clear()
-    own_questions.times.clear()

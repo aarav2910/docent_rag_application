@@ -11,10 +11,11 @@ from fastapi.responses import StreamingResponse
 
 from api.auth import CurrentUser, current_user
 from api.config import Settings, get_settings
-from api.errors import ai_error
-from api.limits import count_own_question, count_question
+from api.errors import ApiError, ai_error
+from api.limits import count_question
 from rag.answer import answer_question, prepare, stream_answer
 from rag.llm import AIError, LLMSettings, OwnModel
+from rag.moderation import QUESTION_TIMEOUT_SECONDS, is_blocked
 from api.routes.common import page, require_session
 from api.schemas import ChatRequest, Message, MessageList
 
@@ -25,13 +26,16 @@ log = logging.getLogger("api")
 def start_question(
     session_id: UUID, body: ChatRequest, user: CurrentUser, settings: Settings
 ) -> LLMSettings:
-    """Check the session and the limit, and return the model to answer with."""
+    """Check the session, the limit and the question itself, and return the model
+    to answer with."""
     require_session(user, session_id)
-    # Failed answers count too
+    # Failed and refused questions count too
+    count_question(user.client, settings, own_key=body.model is not None)
+    key = settings.openai_api_key
+    if is_blocked([body.question], key, timeout=QUESTION_TIMEOUT_SECONDS, retries=0):
+        raise ApiError(400, "BLOCKED", "This question can't be answered because of its content.")
     if body.model is None:
-        count_question(user.id, settings)
         return settings
-    count_own_question(user.id, settings)
     return OwnModel(body.model.provider, body.model.name, body.model.api_key)
 
 

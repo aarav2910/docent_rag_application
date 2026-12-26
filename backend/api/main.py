@@ -18,7 +18,7 @@ from api.body_limit import BodyLimit
 from api.config import Settings, get_settings
 from api.errors import ApiError, ai_error, error_response
 from api.files import too_large
-from api.limits import questions
+from api.limits import questions_today
 from rag.llm import AIError
 from api.routes import chat, documents, sessions
 from api.schemas import Health, Limits, Me, Usage
@@ -114,7 +114,7 @@ def me(
     return Me(
         id=user.id,
         email=user.email,
-        usage=Usage(documents=documents.count or 0, questions_today=questions.total(user.id)),
+        usage=Usage(documents=documents.count or 0, questions_today=questions_today(user.client)),
         limits=Limits(
             documents=settings.max_documents,
             questions_per_minute=settings.questions_per_minute,

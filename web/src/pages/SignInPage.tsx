@@ -90,6 +90,11 @@ export default function SignInPage() {
             {busy ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'}
           </button>
         </form>
+        {!isSignUp && (
+          <p className="muted switch">
+            <Link to="/forgot-password">Forgot password?</Link>
+          </p>
+        )}
         <p className="muted switch">
           {isSignUp ? 'Have an account? ' : 'New here? '}
           <Link to={isSignUp ? '/sign-in' : '/sign-up'}>

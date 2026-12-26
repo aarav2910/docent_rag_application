@@ -38,6 +38,7 @@ The website uses the API in `backend/api/` (spec `.claude/specs/web_api.md`): se
 
 - **Do not rewrite `supabase/setup.sql`.** The spec says it was provided by the developer. It is run once in the Supabase SQL Editor and is not re-runnable. The same goes for `supabase/ingestion.sql`.
 - **Column grants limit client writes.** `authenticated` may insert only `title` into `sessions`, and only `id`, `session_id` and `file_name` into `documents`. Sending any other column fails. `owner_id` and `status` come from database defaults, and users cannot change `status`.
+- **Limits that matter are in the database** (`supabase/limits.sql`): users can write to Supabase directly, so a check only in the API can be skipped.
 - **Storage and rows are separate.** Files live in the private `documents` bucket at `{user_id}/{document_id}` with no extension; the original name is only in `documents.file_name`. Build paths from IDs, never from user input. Upload stores the file and then inserts the row, removing the file if the insert fails. Delete removes the file first and keeps the row if that fails.
 - **`documents.status` is the handoff queue:** `uploaded` → `processing` → `ready` or `failed`. A claim is identified by `id` plus `attempts`; every later update must match both, so a deleted or retaken document is left alone.
 

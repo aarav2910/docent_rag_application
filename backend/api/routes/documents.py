@@ -8,12 +8,13 @@ import uuid
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
+from postgrest.exceptions import APIError
 
 from api.auth import CurrentUser, current_user
 from api.config import Settings, get_settings
 from api.errors import ApiError
 from api.files import clean_name, read_checked
-from api.limits import count_upload, upload_lock
+from api.limits import count_upload, database_limit, upload_lock
 from api.routes.common import not_found, page, require_session
 from api.schemas import Document, DocumentList, DownloadLink, UploadedDocument
 
@@ -73,11 +74,13 @@ def store_upload(
             .insert({"id": document_id, "session_id": str(session_id), "file_name": file_name})
             .execute()
         )
-    except Exception:
+    except Exception as refused:
         try:
             bucket.remove([path])  # a file without a row would be unreachable
         except Exception as error:
             log.error("left a file without a row, document %s: %s", document_id, type(error).__name__)
+        if isinstance(refused, APIError) and (limit := database_limit(refused)):
+            raise limit from refused
         raise
     return UploadedDocument(**rows.data[0])
 
@@ -121,7 +124,12 @@ def download_document(
 @router.post("/documents/{document_id}/ingest", status_code=202)
 def ingest_again(document_id: UUID, user: CurrentUser = Depends(current_user)) -> UploadedDocument:
     """Put a ready or failed document back in the worker's queue."""
-    queued = user.client.rpc("requeue_document", {"p_document_id": str(document_id)}).execute()
+    try:
+        queued = user.client.rpc("requeue_document", {"p_document_id": str(document_id)}).execute()
+    except APIError as error:
+        if limit := database_limit(error):
+            raise limit from error
+        raise
     # False means either not this user's document, or already in the queue
     row = get_row(user, document_id)
     if not queued.data:

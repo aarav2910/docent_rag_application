@@ -10,7 +10,8 @@ A document's status goes `uploaded` → `processing` → `ready` or `failed`.
 
 1. In the Supabase SQL Editor, run `supabase/setup.sql` once, then
    `supabase/ingestion.sql`, `api.sql`,
-   `search.sql` and `hybrid_search.sql` once each.
+   `search.sql` and `hybrid_search.sql` once each, then `limits.sql` (safe to run
+   again). The API needs it: without it, questions fail.
 2. For local testing, turn off **Confirm email** under Authentication, Sign In /
    Providers. To keep it on, set the Site URL to `http://localhost:5173` under
    Authentication, URL Configuration.
@@ -160,6 +161,25 @@ eval/.venv/bin/python -m eval.run --name baseline --all  # every question, asks 
   Both take the `run_<name>.json` files in `eval/data/`.
 - Tests: `eval/.venv/bin/python -m unittest discover -s eval -t .`
 
+## Limits and moderation
+
+`supabase/limits.sql` enforces these in the database, so they hold for someone
+who skips the API and calls Supabase with their own sign-in: 30 documents and 30
+files each, 60 uploads and 10 "process again" in 24 hours, and the question
+limits, which survive API restarts. Only the upload pace per minute is in memory.
+
+Questions and document text are checked with OpenAI's free moderation
+(`rag/moderation.py` lists what is refused). Model answers are not checked.
+
 ## Before opening the site to the public
 
-Add per-user storage limits and turn email confirmation back on.
+In Supabase, under Authentication:
+
+- Turn **Confirm email** on, or one person can make any number of accounts.
+- Set up your own SMTP. The built-in email is for testing and will not reach
+  strangers, so confirmation and password reset would not arrive.
+- Set the **Site URL**, and add `<site>/reset-password` to the redirect URLs.
+- Turn on CAPTCHA protection (the website then needs its widget).
+
+Also set a spending limit for your OpenAI and LLM accounts: the limits above are
+per user, and nothing caps the number of users.

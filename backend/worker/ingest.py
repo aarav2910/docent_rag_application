@@ -23,6 +23,7 @@ from worker import storage
 from rag.chunking import NoTextError, add_file_name, chunk_document
 from rag.doc_parsing import parse_document
 from rag.embedding import EMBEDDING_MODEL, embed
+from rag.moderation import is_blocked
 
 POLL_SECONDS = 5
 TEMP_PREFIX = "rag-ingest-"
@@ -71,7 +72,10 @@ def process(doc: dict) -> tuple[int, str]:
             path = storage.download_document({**doc, **ids}, Path(folder))
             chunks = extract_chunks(path)
         add_file_name(chunks, doc["file_name"])
-        vectors = embed([chunk.embed_text for chunk in chunks], db.openai_api_key())
+        key = db.openai_api_key()
+        if is_blocked([chunk.embed_text for chunk in chunks], key):
+            raise BadFile("This file could not be processed because of its content.")
+        vectors = embed([chunk.embed_text for chunk in chunks], key)
         if not db.save(doc, chunks, vectors, EMBEDDING_MODEL):
             return 0, "skipped (deleted or taken over)"
         return len(chunks), "ready"
