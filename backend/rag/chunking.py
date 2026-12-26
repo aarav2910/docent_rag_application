@@ -21,6 +21,7 @@ from transformers import AutoTokenizer
 # Only used to count tokens, so that chunks stay a good size for search
 TOKENIZER_MODEL = "BAAI/bge-small-en-v1.5"
 MAX_TOKENS = 400
+NAME_CHARS = 100
 
 
 @dataclass
@@ -88,6 +89,15 @@ def chunk_document(document: DoclingDocument) -> list[Chunk]:
     if not chunks:
         raise NoTextError("No text found in this file")
     return chunks
+
+
+def add_file_name(chunks: list, file_name: str) -> None:
+    """Put the document's name above each chunk's search text, so that a search
+    can tell which document it is from. `text`, shown as the source, is unchanged."""
+    # The extension goes, and so does any line break inside the name
+    name = " ".join(file_name.rsplit(".", 1)[0].split())[:NAME_CHARS]
+    for chunk in chunks:
+        chunk.embed_text = f"{name}\n{chunk.embed_text}"
 
 
 def main() -> int:

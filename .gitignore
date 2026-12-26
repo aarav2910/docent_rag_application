@@ -10,3 +10,6 @@ backend/rag/parsed/
 !backend/api/.env.example
 !backend/worker/.env.example
 .pytest_cache/
+backend/eval/data/
+!backend/eval/.env.example
+.deepeval/

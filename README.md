@@ -142,6 +142,37 @@ worker/.venv/bin/python -m unittest discover -s worker -t .
 The database tests use a temporary local Postgres, not the Supabase project.
 OpenAI is faked, so no test makes a paid call.
 
+## Evaluation
+
+`backend/eval/` scores the app's own chunking, search, prompt and LLM call on
+[Open RAG Benchmark](https://huggingface.co/datasets/vectara/open_ragbench) by
+Vectara (CC-BY-NC-4.0, so non-commercial use only). 100 papers with questions and
+150 others are searched together, in a local database. Supabase is never used.
+Only text extraction differs: pypdf instead of Docling.
+
+Run from `backend/`. Put `OPENAI_API_KEY` in `eval/.env` (copy `.env.example`,
+and never put the key in that file).
+
+```sh
+python3 -m venv eval/.venv && eval/.venv/bin/pip install -r eval/requirements.txt
+eval/.venv/bin/python -m eval.dataset   # downloads 250 PDFs from arXiv, 12+ minutes
+eval/.venv/bin/python -m eval.load      # asks before embedding, about $0.12
+eval/.venv/bin/python -m eval.run --name baseline        # 50 questions
+eval/.venv/bin/python -m eval.run --name baseline --all  # every question, asks first
+```
+
+- `--limit 200` takes the 50 and 150 more. `--resume` goes on with a stopped run;
+  give it the same `--all` or `--limit`.
+- Only text questions are asked (459); change `QUESTION_SOURCES` in
+  `eval/config.py` for figures and tables, which pypdf reads badly or not at all.
+- Each run writes `eval/results/<date-time>_<name>/` with `results.csv` and
+  `summary.json`, and a line in `eval/results/summary.csv`.
+- After changing chunking or embeddings, run `eval.load --reload` first.
+- `eval.rejudge <run.json>` judges context recall again, and
+  `eval.report <run.json> --name <name>` rewrites results from saved answers.
+  Both take the `run_<name>.json` files in `eval/data/`.
+- Tests: `eval/.venv/bin/python -m unittest discover -s eval -t .`
+
 ## Before opening the site to the public
 
 Add per-user storage limits and turn email confirmation back on.

@@ -20,13 +20,12 @@ from pypdfium2 import PdfiumError
 
 from worker import db
 from worker import storage
-from rag.chunking import NoTextError, chunk_document
+from rag.chunking import NoTextError, add_file_name, chunk_document
 from rag.doc_parsing import parse_document
 from rag.embedding import EMBEDDING_MODEL, embed
 
 POLL_SECONDS = 5
 TEMP_PREFIX = "rag-ingest-"
-NAME_CHARS = 100
 log = logging.getLogger("ingest")
 
 
@@ -50,15 +49,6 @@ def extract_chunks(path: Path) -> list:
         raise BadFile("This file is damaged and could not be opened.") from error
     except ConversionError as error:
         raise BadFile("This file is damaged, password-protected or unsupported.") from error
-
-
-def add_file_name(chunks: list, file_name: str) -> None:
-    """Put the document's name above each chunk's search text, so that a search
-    can tell which document it is from. `text`, shown as the source, is unchanged."""
-    # The extension goes, and so does any line break inside the name
-    name = " ".join(file_name.rsplit(".", 1)[0].split())[:NAME_CHARS]
-    for chunk in chunks:
-        chunk.embed_text = f"{name}\n{chunk.embed_text}"
 
 
 def remove_leftovers() -> None:

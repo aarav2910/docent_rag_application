@@ -1,0 +1,14 @@
+deepeval
+pypdf
+pgserver
+tiktoken
+numpy
+# What the app code that eval imports needs. Not docling.
+openai
+docling-core[chunking]
+transformers
+psycopg[binary]
+pgvector
+supabase
+python-dotenv
+pydantic

@@ -1,0 +1,2 @@
+folder,name,git_commit,chat_model,chunks_to_llm,questions,failures,correctness,context_recall,right_paper,median_seconds,p95_seconds,rag_cost,judge_cost
+2026-12-26_235424_all-text,all-text,6f8da1e,gpt-4.1-mini,5,459,0,0.9017,0.9437,0.9956,2.647,4.219,0.45956,0.2969

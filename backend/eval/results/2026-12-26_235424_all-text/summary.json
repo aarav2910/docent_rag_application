@@ -1,0 +1,45 @@
+{
+  "name": "all-text",
+  "questions": 459,
+  "failures": [],
+  "judge_failures": 0,
+  "scores": {
+    "correctness": 0.9017,
+    "context_recall": 0.9437,
+    "right_paper": 0.9956
+  },
+  "latency_seconds": {
+    "average": 2.846,
+    "median": 2.647,
+    "p95": 4.219
+  },
+  "cost": {
+    "rag_total": 0.45956,
+    "rag_per_question": 0.001001,
+    "judge_total": 0.2969,
+    "judge_per_question": 0.000647
+  },
+  "by_source": {
+    "text": {
+      "questions": 459,
+      "correctness": 0.9017,
+      "context_recall": 0.9437,
+      "right_paper": 0.9956
+    }
+  },
+  "settings": {
+    "chat_model": "gpt-4.1-mini",
+    "judge_model": "gpt-6-luna",
+    "embedding_model": "text-embedding-3-small",
+    "chunks_to_llm": 5,
+    "search_candidates": 30,
+    "chunk_max_tokens": 400,
+    "question_sources": [
+      "text"
+    ],
+    "seed": 42,
+    "git_commit": "6f8da1e",
+    "uncommitted_changes": true
+  },
+  "made_from": "run_all-text.json"
+}
