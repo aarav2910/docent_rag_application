@@ -175,10 +175,9 @@ Questions and document text are checked with OpenAI's free moderation
 
 In Supabase, under Authentication:
 
-- Turn **Confirm email** on, or one person can make any number of accounts.
-- Set up your own SMTP. The built-in email is for testing and will not reach
-  strangers, so confirmation and password reset would not arrive.
-- Set the **Site URL**, and add `<site>/reset-password` to the redirect URLs.
+- **Confirm email** is off and there is no password reset, both of which need your
+  own SMTP. So one person can make any number of accounts, each with its own
+  limits, and a forgotten password cannot be recovered in the app.
 - Turn on CAPTCHA protection (the website then needs its widget).
 
 Also set a spending limit for your OpenAI and LLM accounts: the limits above are
