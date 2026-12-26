@@ -47,9 +47,9 @@ In the database URL, encode special characters in the password (`@` is `%40`).
 
 ```
 web/              React website
-backend/api/      FastAPI service: routes and its tests
+backend/api/      FastAPI service and its routes
 backend/rag/      parsing, chunking, embedding, search, prompt and LLM call
-backend/worker/   processes uploaded documents, and its tests
+backend/worker/   processes uploaded documents
 supabase/         database setup
 ```
 
@@ -64,8 +64,8 @@ own virtualenv.
 cd web && npm install
 
 cd backend
-python3 -m venv api/.venv    && api/.venv/bin/pip install -r api/requirements-dev.txt
-python3 -m venv worker/.venv && worker/.venv/bin/pip install -r worker/requirements-dev.txt
+python3 -m venv api/.venv    && api/.venv/bin/pip install -r api/requirements.txt
+python3 -m venv worker/.venv && worker/.venv/bin/pip install -r worker/requirements.txt
 ```
 
 ## Running everything
@@ -128,19 +128,6 @@ Chunks and questions are embedded with OpenAI's `text-embedding-3-small` at 384
 dimensions, so **document text and questions are sent to OpenAI**. Vectors from
 different models cannot be compared: after changing the model, delete documents
 and upload them again (`documents.embedding_model` records which one was used).
-
-## Tests
-
-```sh
-cd web && npm test
-
-cd backend
-api/.venv/bin/python -m pytest
-worker/.venv/bin/python -m unittest discover -s worker -t .
-```
-
-The database tests use a temporary local Postgres, not the Supabase project.
-OpenAI is faked, so no test makes a paid call.
 
 ## Evaluation
 

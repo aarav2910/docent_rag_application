@@ -13,7 +13,24 @@ from pydantic import SecretStr
 
 from eval import config
 from worker import db
-from worker.tests.local_db import SQL, SUPABASE_STUB
+
+SQL = Path(__file__).resolve().parents[2] / "supabase"
+
+# The parts of Supabase that setup.sql expects to exist already
+SUPABASE_STUB = """
+create role anon;
+create role authenticated;
+create role service_role;
+create schema auth;
+create table auth.users (id uuid primary key);
+create function auth.uid() returns uuid language sql as 'select null::uuid';
+create schema storage;
+create table storage.buckets (id text primary key, name text, public boolean,
+  file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (bucket_id text, name text);
+create function storage.foldername(name text) returns text[]
+  language sql as 'select string_to_array(name, ''/'')';
+"""
 
 SCHEMA = ("setup.sql", "ingestion.sql", "hybrid_search.sql")
 
