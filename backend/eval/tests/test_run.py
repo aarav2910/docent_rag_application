@@ -54,7 +54,7 @@ class AnswerTest(unittest.TestCase):
         self.addCleanup(self.client.close)
 
     def test_answers_with_the_apps_code_after_a_rate_limit(self):
-        replies = [busy(), completion("Ten days [1].")]
+        replies = [busy(), completion("Ten days [S1].")]
         with patch.object(run, "request_completion", side_effect=replies) as request:
             result = run.answer(self.client, "How long is sick leave?", KEY)
 

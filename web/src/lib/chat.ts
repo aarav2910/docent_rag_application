@@ -65,19 +65,19 @@ export function mergeMessages(shown: Message[], incoming: Message[]): Message[] 
 /** A piece of an answer: plain text, or a citation of one of its sources. */
 export type Part = string | Source
 
-/** Splits at each [n] that has a source. Any other [n] stays as text. */
+/** Splits at each [Sn] that has a source. Any other [Sn] stays as text. */
 export function splitCitations(answer: string, sources: Source[]): Part[] {
   const parts: Part[] = []
   let text = ''
   // With a capturing group, every second piece is a number.
-  answer.split(/\[(\d+)\]/).forEach((piece, index) => {
+  answer.split(/\[S(\d+)\]/).forEach((piece, index) => {
     if (index % 2 === 0) {
       text += piece
       return
     }
     const source = sources.find((s) => s.number === Number(piece))
     if (!source) {
-      text += `[${piece}]`
+      text += `[S${piece}]`
       return
     }
     if (text) parts.push(text)
