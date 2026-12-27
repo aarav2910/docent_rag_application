@@ -4,3 +4,4 @@ pydantic-settings
 supabase
 python-multipart
 openai
+numpy
