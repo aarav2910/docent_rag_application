@@ -1,4 +1,4 @@
-# Ask your documents
+# Docent
 
 Upload documents, then ask questions about them. Answers are written from your
 own files, with citations that show the passage each fact came from.

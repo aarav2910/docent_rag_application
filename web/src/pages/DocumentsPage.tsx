@@ -68,7 +68,7 @@ export default function DocumentsPage({ user }: { user: User }) {
         >
           Menu
         </button>
-        <strong>Documents</strong>
+        <strong>Docent</strong>
       </div>
       {menuOpen && <div className="backdrop" onClick={closeMenu} />}
       <aside
@@ -78,7 +78,7 @@ export default function DocumentsPage({ user }: { user: User }) {
         className={menuOpen ? 'sidebar open' : 'sidebar'}
       >
         <div className="sidebar-head">
-          <strong>Documents</strong>
+          <strong>Docent</strong>
           <button className="close-menu" onClick={closeMenu}>
             Close
           </button>
