@@ -3,6 +3,8 @@
 Upload documents, then ask questions about them. Answers are written from your
 own files, with citations that show the passage each fact came from.
 
+**Live:** https://adv-rag-six.vercel.app
+
 - PDF, Word, text and Markdown files, up to 20 MB each
 - Documents grouped into sessions, each with its own chat history
 - Search by meaning and by words
