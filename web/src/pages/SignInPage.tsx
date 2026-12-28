@@ -57,7 +57,7 @@ export default function SignInPage() {
   return (
     <div className="auth">
       <main className="auth-form">
-        <strong>Docent</strong>
+        <strong className="brand">Docent</strong>
         <h1>{isSignUp ? 'Create account' : 'Sign in'}</h1>
         <p className="muted">
           {isSignUp ? 'Sign up to start uploading documents.' : 'Sign in to see your documents.'}

@@ -68,7 +68,7 @@ export default function DocumentsPage({ user }: { user: User }) {
         >
           Menu
         </button>
-        <strong>Docent</strong>
+        <strong className="brand">Docent</strong>
       </div>
       {menuOpen && <div className="backdrop" onClick={closeMenu} />}
       <aside
@@ -78,7 +78,7 @@ export default function DocumentsPage({ user }: { user: User }) {
         className={menuOpen ? 'sidebar open' : 'sidebar'}
       >
         <div className="sidebar-head">
-          <strong>Docent</strong>
+          <strong className="brand">Docent</strong>
           <button className="close-menu" onClick={closeMenu}>
             Close
           </button>
@@ -90,6 +90,7 @@ export default function DocumentsPage({ user }: { user: User }) {
           onError={() => window.matchMedia('(max-width: 899px)').matches && setMenuOpen(true)}
         />
         <nav aria-label="Pages">
+          <h2>Pages</h2>
           <button
             className="side-item"
             aria-current={tab === 'documents' ? 'page' : undefined}
