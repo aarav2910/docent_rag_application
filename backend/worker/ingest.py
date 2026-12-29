@@ -15,15 +15,14 @@ import time
 import traceback
 from pathlib import Path
 
-from docling.exceptions import ConversionError
 from pypdfium2 import PdfiumError
 
 from worker import db
 from worker import storage
-from rag.chunking import NoTextError, add_file_name, chunk_document
-from rag.doc_parsing import parse_document
 from rag.embedding import EMBEDDING_MODEL, embed
 from rag.moderation import is_blocked
+from rag.simple_chunking import NoTextError, add_file_name, chunk_lines
+from rag.simple_parsing import DamagedFileError, ScannedPdfError, read_lines
 
 POLL_SECONDS = 5
 TEMP_PREFIX = "rag-ingest-"
@@ -39,7 +38,12 @@ def extract_chunks(path: Path) -> list:
     if path.stat().st_size == 0:
         raise BadFile("This file is empty.")
     try:
-        return chunk_document(parse_document(path))
+        return chunk_lines(read_lines(path))
+    except ScannedPdfError as error:
+        raise BadFile(
+            "This PDF is scanned, so its text cannot be read. "
+            "Please upload a PDF with selectable text."
+        ) from error
     except NoTextError as error:
         raise BadFile("No text found in this file.") from error
     except UnicodeDecodeError as error:
@@ -48,7 +52,7 @@ def extract_chunks(path: Path) -> list:
         if "password" in str(error).lower():
             raise BadFile("This file is password-protected.") from error
         raise BadFile("This file is damaged and could not be opened.") from error
-    except ConversionError as error:
+    except DamagedFileError as error:
         raise BadFile("This file is damaged, password-protected or unsupported.") from error
 
 
@@ -141,18 +145,7 @@ def run(once: bool, stop: threading.Event) -> int:
 
 def quiet_libraries() -> None:
     """Keep the output to one line per document."""
-    import warnings
-
-    from huggingface_hub.utils import disable_progress_bars
-    from transformers.utils import logging as transformers_logging
-
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
-    warnings.filterwarnings("ignore")
-    disable_progress_bars()
-    transformers_logging.set_verbosity_error()
-    transformers_logging.disable_progress_bar()
-    for name in ("docling", "docling_core", "RapidOCR", "huggingface_hub"):
-        logging.getLogger(name).setLevel(logging.CRITICAL)
 
 
 def main() -> int:

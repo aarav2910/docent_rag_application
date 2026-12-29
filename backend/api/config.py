@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     supabase_url: str
     supabase_publishable_key: str
     allowed_origin: str = "http://localhost:5173"
+    worker_url: str = ""  # where to wake the worker; empty if it runs by itself
 
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_model: str = "openai/gpt-oss-20b"

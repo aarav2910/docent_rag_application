@@ -15,19 +15,13 @@ from pathlib import Path
 
 import numpy as np
 import tiktoken
-from docling_core.types.doc import (
-    BoundingBox,
-    DocItemLabel,
-    DoclingDocument,
-    ProvenanceItem,
-)
-from pypdf import PdfReader
 
 from eval import config, database
 from eval.dataset import pdf_path
-from rag.chunking import NoTextError, add_file_name, chunk_document
 from rag.embedding import embed, embed_question
 from rag.llm import AIBusy
+from rag.simple_chunking import NoTextError, add_file_name, chunk_lines
+from rag.simple_parsing import ScannedPdfError, read_lines
 from worker import db
 
 # A rate limit that outlasts the app's own retries
@@ -39,29 +33,9 @@ def document_id(paper: str) -> uuid.UUID:
     return uuid.uuid5(uuid.NAMESPACE_URL, f"eval/{paper}")
 
 
-def to_document(paper: str, path: Path) -> DoclingDocument:
-    """One text item for each page that has text. No images and no OCR."""
-    document = DoclingDocument(name=paper)
-    for number, page in enumerate(PdfReader(path).pages, start=1):
-        # pypdf can return halves of a character pair, which nothing accepts
-        text = page.extract_text().encode("utf-8", "replace").decode()
-        if not text.replace("\x00", "").strip():
-            continue
-        document.add_text(
-            label=DocItemLabel.PARAGRAPH,
-            text=text,
-            prov=ProvenanceItem(
-                page_no=number,
-                bbox=BoundingBox(l=0, t=0, r=1, b=1),  # pypdf gives no position
-                charspan=(0, len(text)),
-            ),
-        )
-    return document
-
-
 def chunks_of(paper: str) -> list:
     """The app's chunks, with the paper id above each one's search text."""
-    chunks = chunk_document(to_document(paper, pdf_path(paper)))
+    chunks = chunk_lines(read_lines(pdf_path(paper)))
     add_file_name(chunks, f"{paper}.pdf")
     return chunks
 
@@ -119,7 +93,7 @@ def load(papers: list[str], reload: bool, yes: bool) -> bool:
     for number, paper in enumerate(waiting, start=1):
         try:
             chunks[paper] = chunks_of(paper)
-        except NoTextError:
+        except (NoTextError, ScannedPdfError):
             no_text.append(paper)
         except Exception as error:  # a damaged PDF must not stop the rest
             no_text.append(paper)
@@ -168,7 +142,6 @@ def main() -> int:
     parser.add_argument("--yes", action="store_true", help="do not ask before embedding")
     args = parser.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
-    logging.getLogger("pypdf").setLevel(logging.ERROR)
 
     if not config.MANIFEST.exists():
         print("Run `python -m eval.dataset` first.", file=sys.stderr)

@@ -7,7 +7,7 @@ import logging
 import uuid
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Response, UploadFile
 from postgrest.exceptions import APIError
 
 from api.auth import CurrentUser, current_user
@@ -17,6 +17,7 @@ from api.files import clean_name, read_checked
 from api.limits import count_upload, database_limit, upload_lock
 from api.routes.common import not_found, page, require_session
 from api.schemas import Document, DocumentList, DownloadLink, UploadedDocument
+from api.wake import wake_worker
 
 BUCKET = "documents"
 LINK_SECONDS = 60
@@ -88,9 +89,11 @@ def store_upload(
 @router.get("/sessions/{session_id}/documents")
 def list_documents(
     session_id: UUID,
+    background: BackgroundTasks,
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
     user: CurrentUser = Depends(current_user),
+    settings: Settings = Depends(get_settings),
 ) -> DocumentList:
     """Newest first."""
     require_session(user, session_id)
@@ -99,7 +102,10 @@ def list_documents(
         table = user.client.table("documents")
         return table.select(columns, **options).eq("session_id", str(session_id))
 
-    return DocumentList(**page(query, limit, offset))
+    documents = DocumentList(**page(query, limit, offset))
+    if settings.worker_url and any(d.status == "uploaded" for d in documents.items):
+        background.add_task(wake_worker, settings.worker_url)  # runs after the reply is sent
+    return documents
 
 
 @router.get("/documents/{document_id}")

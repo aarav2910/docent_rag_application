@@ -14,11 +14,11 @@ from pgvector.psycopg import register_vector
 from psycopg.rows import dict_row
 from pydantic import SecretStr
 
-from rag.chunking import Chunk
+from rag.simple_chunking import Chunk
 
 HERE = Path(__file__).resolve().parent
 MAX_ATTEMPTS = 3
-LEASE_MINUTES = 60
+LEASE_MINUTES = 15
 CRASHED = "Processing stopped unexpectedly. Please upload the file again."
 
 

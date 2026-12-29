@@ -15,7 +15,7 @@ from pydantic import SecretStr
 from eval import config, database, load, run
 from eval.local_client import LocalClient
 from rag import answer
-from rag.chunking import Chunk
+from rag.simple_chunking import Chunk
 
 KEY = SecretStr("sk-test")
 

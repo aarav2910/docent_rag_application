@@ -1,9 +1,7 @@
-docling[rapidocr]==2.159.1
 pypdfium2
+python-docx
 openai
-# For chunking: the splitter and the tokenizer that counts for it
-docling-core[chunking]
-transformers
+numpy
 psycopg[binary]
 pgvector
 supabase

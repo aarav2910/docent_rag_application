@@ -17,7 +17,7 @@ from pathlib import Path
 
 from eval import config
 from rag.answer import CANDIDATES, SOURCES
-from rag.chunking import MAX_TOKENS
+from rag.simple_chunking import MAX_CHARS, OVERLAP_CHARS
 
 COLUMNS = (
     "id", "source", "question", "expected_answer", "answer", "expected_paper",
@@ -105,7 +105,8 @@ def settings() -> dict:
         "embedding_model": config.EMBEDDING_MODEL,
         "chunks_to_llm": SOURCES,
         "search_candidates": CANDIDATES,
-        "chunk_max_tokens": MAX_TOKENS,
+        "chunk_max_chars": MAX_CHARS,
+        "chunk_overlap_chars": OVERLAP_CHARS,
         "question_sources": list(config.QUESTION_SOURCES),
         "seed": config.SEED,
         "git_commit": git("rev-parse", "--short", "HEAD"),

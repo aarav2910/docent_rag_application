@@ -12,23 +12,15 @@ import pgserver
 from pydantic import SecretStr
 
 from eval import config, database, load
+from rag.simple_parsing import Line
 from worker import db
-
-
-class Page:
-    def __init__(self, text):
-        self.text = text
-
-    def extract_text(self):
-        return self.text
 
 
 class LoadTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        pages = [Page("Sick leave is ten days."), Page("  "), Page("Parking is free.\x00\ud800")]
-        reader = type("Reader", (), {"pages": pages})
+        lines = [Line("Sick leave is ten days.", page=1), Line("Parking is free.", page=3)]
         self.embedded = []
         # A space in the path, as in this project's own
         path = Path(folder.name) / "a folder" / "db"
@@ -41,7 +33,7 @@ class LoadTest(unittest.TestCase):
 
         for patcher in (
             patch.object(config, "DATABASE", path),
-            patch.object(load, "PdfReader", lambda path: reader),
+            patch.object(load, "read_lines", lambda path: lines),
             patch.object(load, "embed", fake_embed),
             patch.object(database, "openai_api_key", lambda: SecretStr("sk-test")),
             patch.dict("os.environ"),

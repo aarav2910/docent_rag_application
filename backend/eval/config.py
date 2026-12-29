@@ -6,7 +6,7 @@ from rag.embedding import DIMENSIONS, EMBEDDING_MODEL  # noqa: F401  (the app's 
 
 SEED = 42
 QUESTIONS = 50  # in a run without --all
-# Only questions answered by the text: pypdf reads no images and flattens tables
+# Only questions answered by the text: the app reads no images and flattens tables
 QUESTION_SOURCES = ("text",)
 
 CHAT_MODEL = "gpt-4.1-mini"

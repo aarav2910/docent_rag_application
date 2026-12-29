@@ -1,12 +1,10 @@
 deepeval
-pypdf
+pypdfium2
 pgserver
 tiktoken
 numpy
-# What the app code that eval imports needs. Not docling.
+# What the app code that eval imports needs
 openai
-docling-core[chunking]
-transformers
 psycopg[binary]
 pgvector
 supabase
