@@ -5,7 +5,7 @@ own files, with citations that show the passage each fact came from.
 
 **Live:** https://adv-rag-six.vercel.app
 
-- PDF, Word, text and Markdown files, up to 20 MB each
+- PDF, Word, text and Markdown files, up to 20 MB each (scanned PDFs are refused)
 - Documents grouped into sessions, each with its own chat history
 - Search by meaning and by words
 - Follow-up questions ("What about interns?") understood from earlier ones
@@ -26,7 +26,7 @@ question -> moderate -> rewrite a follow-up -> search (meaning + words)
 | --- | --- |
 | Website | React, TypeScript, Vite |
 | API | FastAPI |
-| Worker | Python, Docling |
+| Worker | Python, pypdfium2, python-docx |
 | Database, sign-in, files | Supabase (Postgres with pgvector) |
 | Embeddings | OpenAI `text-embedding-3-small`, 384 dimensions |
 | Answers | Groq `openai/gpt-oss-20b` by default, set by `LLM_MODEL` |
@@ -133,18 +133,53 @@ Run these from `backend/`:
 worker/.venv/bin/python -m worker.ingest          # keep running; checks every 5 seconds
 worker/.venv/bin/python -m worker.ingest --once   # process everything waiting, then stop
 worker/.venv/bin/python -m worker.check_search --document <id> "How many sick days do I get?"
-worker/.venv/bin/python -m rag.chunking <file>    # show the chunks of a local file
-worker/.venv/bin/python -m rag.doc_parsing <file> # save a parsed local file to rag/parsed/
+worker/.venv/bin/python -m rag.simple_chunking <file>  # show the chunks of a local file
+worker/.venv/bin/python -m worker.web             # the worker as a web service, as online
 worker/.venv/bin/python -m worker.storage         # download waiting files
 ```
 
-The first run downloads the parsing models and a tokenizer. Ctrl+C finishes the
-current document, then stops. Run only one worker per computer: at startup it
+Ctrl+C finishes the current document, then stops. Run only one worker per computer: at startup it
 deletes the temporary downloads a killed worker left behind.
 
 A damaged, protected, empty or refused file is marked `failed` at once. Other
 errors are retried, up to 3 attempts. If the worker is killed, its document
-becomes available again after 60 minutes.
+becomes available again after 15 minutes.
+
+### How documents are read
+
+PDFs are read page by page with `pypdfium2`, Word files with `python-docx`, and
+Markdown and text files as they are (`rag/simple_parsing.py`). Chunks are whole
+lines up to 1,600 characters, repeating up to 200 from the chunk before; a
+heading starts a new chunk (`rag/simple_chunking.py`). Headings are taken from
+Word and Markdown files only.
+
+There is no OCR. A PDF with no text at all is refused, and in a PDF that mixes
+scanned and text pages the scanned ones are skipped.
+
+The earlier Docling reader and chunker (`rag/doc_parsing.py`, `rag/chunking.py`,
+`worker/requirements-docling.txt`) are kept but unused. They need far more memory.
+
+### Online
+
+The worker runs as a second free web service on Render, so no computer of yours
+has to stay on:
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `backend` |
+| Build command | `pip install -r worker/requirements.txt` |
+| Start command | `python -m worker.web` |
+| Health check path | `/health` |
+
+It needs `PYTHON_VERSION`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`
+and `OPENAI_API_KEY`. Set `WORKER_URL` on the API to the worker's address, with no
+`/` at the end. When the website lists a waiting document, the API calls
+`POST /wake`, at most once a minute.
+
+- Free services sleep when unused, so the first document after a break takes
+  longer. The API and worker share 750 free hours a month; add no uptime monitor.
+- A document interrupted by a restart stays `processing` until the worker is woken
+  again, by another upload or a restart, at least 15 minutes later.
 
 Vectors from different embedding models cannot be compared. After changing the
 model, delete documents and upload them again
@@ -191,7 +226,7 @@ Questions and document text are checked with OpenAI's free moderation
 
 ## Evaluation
 
-`backend/eval/` runs the app's own chunking, search, prompt and LLM call on
+`backend/eval/` runs the app's own reading, chunking, search, prompt and LLM call on
 [Open RAG Benchmark](https://huggingface.co/datasets/vectara/open_ragbench) by
 Vectara (CC-BY-NC-4.0, so non-commercial use only). 100 arXiv papers with
 questions and 150 without are searched together, in a local database. Supabase is
@@ -199,21 +234,22 @@ never used.
 
 ### Results
 
-459 text questions, answered by `gpt-4.1-mini`, judged by `gpt-6-luna`:
+200 text questions, answered by `gpt-4.1-mini`, judged by `gpt-6-luna`. The
+Docling-free reading and chunking is what the app uses now:
 
-| Measure | Score |
-| --- | --- |
-| Right paper among the 5 chunks | 99.6% |
-| Correctness | 0.90 |
-| Context recall | 0.94 |
-| Answer time, median / 95th percentile | 2.6s / 4.2s |
-| Cost per answer | about $0.001 |
+| Measure | Now | Earlier chunking |
+| --- | --- | --- |
+| Right paper among the 5 chunks | 100% | 99% |
+| Correctness | 0.89 | 0.90 |
+| Context recall | 0.93 | 0.94 |
+| Answer time, median / 95th percentile | 3.1s / 5.8s | not compared |
+| Cost per answer | about $0.001 | about $0.001 |
 
 What these do not show:
 
 - Scores are an LLM's judgement, and vary a little between runs.
 - Only questions answered by text are asked, not figures or tables.
-- Text is read with pypdf, not Docling as in the app.
+- The papers are PDFs, so Word and Markdown reading is not measured.
 - The answering model is not the app's default.
 - Almost every yes/no question expects "Yes", so wrongly agreeing would go
   unnoticed.
@@ -225,7 +261,7 @@ From `backend/`, with `OPENAI_API_KEY` in `eval/.env` (copy `eval/.env.example`)
 ```sh
 python3 -m venv eval/.venv && eval/.venv/bin/pip install -r eval/requirements.txt
 eval/.venv/bin/python -m eval.dataset   # downloads 250 PDFs from arXiv, 12+ minutes
-eval/.venv/bin/python -m eval.load      # asks before embedding, about $0.12
+eval/.venv/bin/python -m eval.load      # asks before embedding, about $0.13
 eval/.venv/bin/python -m eval.run --name baseline        # 50 questions
 eval/.venv/bin/python -m eval.run --name baseline --all  # every question, asks first
 ```
