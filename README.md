@@ -49,9 +49,11 @@ In the Supabase SQL Editor, run these files from `supabase/`, in order:
 4. `search.sql` (once)
 5. `hybrid_search.sql`
 6. `limits.sql`
+7. `account.sql`
 
-The last two are safe to run again. The API needs `limits.sql`: without it,
-questions fail.
+The last three are safe to run again. The API needs `limits.sql`: without it,
+questions fail. Without `account.sql`, deleting an account removes the files and
+then fails.
 
 Then, under **Authentication, Sign In / Providers**, turn off **Confirm email**.
 Keeping it on requires your own SMTP server.
@@ -193,6 +195,7 @@ is at http://localhost:8000/docs.
 | Endpoint | Does |
 | --- | --- |
 | `GET /api/me` | the user, their usage and limits |
+| `DELETE /api/me` | delete the account, files and all data |
 | `/api/sessions` | create, list, rename and delete sessions |
 | `/api/sessions/{id}/documents` | upload and list documents |
 | `/api/documents/{id}` | show, download, process again, delete |

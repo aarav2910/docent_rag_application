@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js'
 import { useEffect, useRef, useState } from 'react'
+import { deleteAccount } from '../lib/account'
 import { loadModels, modelChoice, saveModels, type ModelSettings } from '../lib/models'
 import { supabase } from '../lib/supabase'
 import { SLOW_MESSAGE } from '../lib/useSlow'
@@ -14,6 +15,7 @@ export default function DocumentsPage({ user }: { user: User }) {
   const [error, setError] = useState('')
   const [sessionId, setSessionId] = useState('')
   const [slow, setSlow] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [uploadCount, setUploadCount] = useState(0)
   const [models, setModels] = useState(() => loadModels(user.id))
   const [tab, setTab] = useState<'documents' | 'chat'>('documents')
@@ -57,6 +59,25 @@ export default function DocumentsPage({ user }: { user: User }) {
     // 'local' signs out this browser only, not the user's other devices.
     const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) setError(error.message)
+  }
+
+  async function removeAccount() {
+    const answer = window.prompt(
+      'This deletes your account, documents and chat history for good. Type DELETE to confirm.',
+    )
+    if (answer === null) return
+    if (answer.trim() !== 'DELETE') {
+      setError('Your account was not deleted. Type DELETE to confirm.')
+      return
+    }
+    setDeleting(true)
+    setError('')
+    try {
+      await deleteAccount(user.id)
+    } catch (e) {
+      setError(`Could not delete your account: ${(e as Error).message}`)
+      setDeleting(false)
+    }
   }
 
   return (
@@ -120,7 +141,12 @@ export default function DocumentsPage({ user }: { user: User }) {
             </p>
           )}
           <ThemeSwitch />
-          <button onClick={signOut}>Sign out</button>
+          <button onClick={signOut} disabled={deleting}>
+            Sign out
+          </button>
+          <button className="danger" onClick={removeAccount} disabled={deleting}>
+            {deleting ? 'Deleting…' : 'Delete account'}
+          </button>
         </div>
       </aside>
       <main className="page" inert={menuOpen}>

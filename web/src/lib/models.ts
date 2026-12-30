@@ -66,6 +66,14 @@ export function saveModels(userId: string, settings: ModelSettings) {
   }
 }
 
+export function forgetModels(userId: string) {
+  try {
+    localStorage.removeItem(storageKey(userId))
+  } catch {
+    // Storage can be blocked, and then nothing was saved.
+  }
+}
+
 /** Undefined means the free model. */
 export function modelChoice({ active, saved }: ModelSettings): ModelChoice | undefined {
   if (active === 'free') return undefined

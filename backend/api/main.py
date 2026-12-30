@@ -20,7 +20,7 @@ from api.errors import ApiError, ai_error, error_response
 from api.files import too_large
 from api.limits import questions_today
 from rag.llm import AIError
-from api.routes import chat, documents, sessions
+from api.routes import account, chat, documents, sessions
 from api.schemas import Health, Limits, Me, Usage
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -32,6 +32,7 @@ app = FastAPI(title="Documents API")
 app.include_router(sessions.router)
 app.include_router(documents.router)
 app.include_router(chat.router)
+app.include_router(account.router)
 # Added first, so it sits inside the logging and CORS layers
 app.add_middleware(BodyLimit, max_file_bytes=get_settings().max_file_bytes)
 
