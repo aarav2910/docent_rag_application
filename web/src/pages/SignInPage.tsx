@@ -60,7 +60,7 @@ export default function SignInPage() {
         <strong className="brand">Docent</strong>
         <p className="muted">
           Docent answers questions about your documents and cites the passages it used.{' '}
-          <a href="https://github.com/aarav2910/basic-rag">View on GitHub</a>
+          <a href="https://github.com/aarav2910/docent_rag_application">View on GitHub</a>
         </p>
         <h1>{isSignUp ? 'Create account' : 'Sign in'}</h1>
         <p className="muted">
