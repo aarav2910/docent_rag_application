@@ -173,13 +173,13 @@ has to stay on:
 
 It needs `PYTHON_VERSION`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`
 and `OPENAI_API_KEY`. Set `WORKER_URL` on the API to the worker's address, with no
-`/` at the end. When the website lists a waiting document, the API calls
-`POST /wake`, at most once a minute.
+`/` at the end. When the website lists a waiting or processing document,
+the API calls `POST /wake`, at most once a minute.
 
 - Free services sleep when unused, so the first document after a break takes
   longer. The API and worker share 750 free hours a month; add no uptime monitor.
-- A document interrupted by a restart stays `processing` until the worker is woken
-  again, by another upload or a restart, at least 15 minutes later.
+- A document interrupted by a restart stays `processing` for 15 minutes. The next
+  wake after that, for example from an open page, takes it again.
 
 Vectors from different embedding models cannot be compared. After changing the
 model, delete documents and upload them again

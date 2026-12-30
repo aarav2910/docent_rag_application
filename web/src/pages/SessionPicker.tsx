@@ -7,6 +7,7 @@ import {
   renameSession,
   type ChatSession,
 } from '../lib/sessions'
+import { useSlow } from '../lib/useSlow'
 
 type Props = {
   selectedId: string
@@ -15,9 +16,11 @@ type Props = {
   onPick: () => void
   /** Something went wrong, and the message is in this list. */
   onError: () => void
+  /** Whether loading the sessions is taking long. */
+  onSlow: (slow: boolean) => void
 }
 
-export default function SessionPicker({ selectedId, onSelect, onPick, onError }: Props) {
+export default function SessionPicker({ selectedId, onSelect, onPick, onError, onSlow }: Props) {
   const [sessions, setSessions] = useState<ChatSession[] | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -43,6 +46,10 @@ export default function SessionPicker({ selectedId, onSelect, onPick, onError }:
   useEffect(() => {
     if (error) onError()
   }, [error])
+
+  // Reported upwards: on a small screen this list is closed.
+  const slow = useSlow(!sessions && !error)
+  useEffect(() => onSlow(slow), [slow, onSlow])
 
   /** Runs one change at a time, and shows why it failed. */
   async function change(action: string, task: () => Promise<void>) {

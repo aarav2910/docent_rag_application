@@ -103,7 +103,7 @@ def list_documents(
         return table.select(columns, **options).eq("session_id", str(session_id))
 
     documents = DocumentList(**page(query, limit, offset))
-    if settings.worker_url and any(d.status == "uploaded" for d in documents.items):
+    if settings.worker_url and any(d.status in ("uploaded", "processing") for d in documents.items):
         background.add_task(wake_worker, settings.worker_url)  # runs after the reply is sent
     return documents
 

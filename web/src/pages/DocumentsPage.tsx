@@ -2,6 +2,7 @@ import type { User } from '@supabase/supabase-js'
 import { useEffect, useRef, useState } from 'react'
 import { loadModels, modelChoice, saveModels, type ModelSettings } from '../lib/models'
 import { supabase } from '../lib/supabase'
+import { SLOW_MESSAGE } from '../lib/useSlow'
 import Chat from './Chat'
 import DocumentTable from './DocumentTable'
 import ModelPicker from './ModelPicker'
@@ -12,6 +13,7 @@ import Uploader from './Uploader'
 export default function DocumentsPage({ user }: { user: User }) {
   const [error, setError] = useState('')
   const [sessionId, setSessionId] = useState('')
+  const [slow, setSlow] = useState(false)
   const [uploadCount, setUploadCount] = useState(0)
   const [models, setModels] = useState(() => loadModels(user.id))
   const [tab, setTab] = useState<'documents' | 'chat'>('documents')
@@ -86,6 +88,7 @@ export default function DocumentsPage({ user }: { user: User }) {
         <SessionPicker
           selectedId={sessionId}
           onSelect={setSessionId}
+          onSlow={setSlow}
           onPick={() => menuOpen && closeMenu()}
           onError={() => window.matchMedia('(max-width: 899px)').matches && setMenuOpen(true)}
         />
@@ -121,6 +124,11 @@ export default function DocumentsPage({ user }: { user: User }) {
         </div>
       </aside>
       <main className="page" inert={menuOpen}>
+        {slow && (
+          <p role="status" className="empty">
+            {SLOW_MESSAGE}
+          </p>
+        )}
         {/* Both stay loaded, so switching pages loses no upload or pending answer. */}
         <div className="panel" hidden={tab !== 'documents'}>
           <Uploader sessionId={sessionId} onUploaded={() => setUploadCount((n) => n + 1)} />

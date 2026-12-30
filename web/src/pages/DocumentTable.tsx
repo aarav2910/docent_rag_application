@@ -12,6 +12,7 @@ import {
   statusLabel,
   type DocumentRow,
 } from '../lib/documents'
+import { SLOW_MESSAGE, useSlow } from '../lib/useSlow'
 
 /** reloadKey changes whenever an upload finishes, to fetch the list again. */
 type Props = { sessionId: string; reloadKey: number }
@@ -27,6 +28,8 @@ export default function DocumentTable({ sessionId, reloadKey }: Props) {
   // Raised after each change, to fetch the list again.
   const [changeCount, setChangeCount] = useState(0)
   const [refreshCount, setRefreshCount] = useState(0)
+
+  const slow = useSlow(loaded?.sessionId !== sessionId)
 
   /** Runs a change to one document, shows why it failed, and reloads the list. */
   async function change(doc: DocumentRow, action: string, task: () => Promise<void>) {
@@ -89,7 +92,18 @@ export default function DocumentTable({ sessionId, reloadKey }: Props) {
   }, [loaded])
 
   // Never show another session's rows while this one is loading.
-  if (loaded?.sessionId !== sessionId) return <p className="empty">Loading documents…</p>
+  if (loaded?.sessionId !== sessionId) {
+    return (
+      <>
+        <p className="empty">Loading documents…</p>
+        {slow && (
+          <p role="status" className="empty">
+            {SLOW_MESSAGE}
+          </p>
+        )}
+      </>
+    )
+  }
   if (loaded.error && loaded.rows.length === 0) {
     return (
       <p role="alert" className="alert">

@@ -9,6 +9,10 @@ import './styles.css'
 
 applySavedTheme()
 
+// Wakes a sleeping API early. Nothing waits for it, and a failure shows up later.
+const api = import.meta.env.VITE_API_URL
+if (api) fetch(`${api}/health`).catch(() => {})
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
